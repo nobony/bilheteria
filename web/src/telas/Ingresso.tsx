@@ -3,11 +3,13 @@ import { Link, useParams } from 'react-router'
 
 import { buscarIngresso, ErroApi, type Ingresso } from '../api'
 import { Cartaz } from '../cartazes'
+import { useConta } from '../conta'
 import { data, hora, preco, semana, useTitulo } from '../formato'
 import { Aviso, AvisoDeFalha, Carregando, Classificacao } from '../pecas'
 
 export function TelaIngresso() {
   const { codigo = '' } = useParams()
+  const { acessoVenceu } = useConta()
   const [ingresso, setIngresso] = useState<Ingresso>()
   const [erro, setErro] = useState<ErroApi>()
   const [tentativa, setTentativa] = useState(0)
@@ -15,14 +17,17 @@ export function TelaIngresso() {
 
   useEffect(() => {
     setErro(undefined)
-    buscarIngresso(codigo).then(setIngresso).catch(setErro)
-  }, [codigo, tentativa])
+    buscarIngresso(codigo).then(setIngresso).catch((e: ErroApi) => (e.status === 401 ? acessoVenceu() : setErro(e)))
+  }, [codigo, tentativa, acessoVenceu])
 
   // 400 é um código que nem tem formato de código; para quem lê, dá no mesmo que não existir.
   if (erro?.status === 404 || erro?.status === 400) {
     return (
-      <Aviso titulo="Este ingresso não existe">
-        <p>Confira se o código foi copiado inteiro.</p>
+      <Aviso titulo="Este ingresso não está na sua conta">
+        <p>
+          Confira se o código foi copiado inteiro e se você entrou com a conta que fez a compra.
+          Compras de antes das contas não abrem mais por aqui.
+        </p>
         <Link className="botao" to="/ingressos">Meus ingressos</Link>
       </Aviso>
     )

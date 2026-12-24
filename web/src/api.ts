@@ -42,6 +42,11 @@ export interface Ingresso {
   assentos: string[]
 }
 
+export interface Conta {
+  email: string
+  nome: string
+}
+
 /** status 0 quer dizer que não chegou uma resposta que dê para ler: sem rede, demora demais ou conteúdo inválido. */
 export class ErroApi extends Error {
   readonly status: number
@@ -52,8 +57,22 @@ export class ErroApi extends Error {
   }
 }
 
-// Maior que a espera da API pelo banco (até 15 s), para receber a resposta dela em vez de desistir antes.
+// Quase sempre maior que a espera da API com o banco parado (nas medições da etapa 2, até 18 s; com uma tabela
+// travada, 24 s). Se a tela desistir antes, a compra fica em dúvida e é procurada pelo código.
 const ESPERA_MS = 20_000
+
+/** O código anti-CSRF. Só uma página deste site consegue ler o cookie e repetir o valor no cabeçalho. */
+const codigoCsrf = () => document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? ''
+
+/** Todo envio (POST) leva o código anti-CSRF. O login vai como formulário; o resto, como JSON. */
+const envio = (corpo: unknown): RequestInit => ({
+  method: 'POST',
+  headers: {
+    'Content-Type': corpo instanceof URLSearchParams ? 'application/x-www-form-urlencoded' : 'application/json',
+    'X-XSRF-TOKEN': codigoCsrf(),
+  },
+  body: corpo instanceof URLSearchParams ? corpo.toString() : JSON.stringify(corpo),
+})
 
 async function chamar<T>(url: string, opcoes?: RequestInit): Promise<T> {
   const semResposta = () => {
@@ -65,13 +84,28 @@ async function chamar<T>(url: string, opcoes?: RequestInit): Promise<T> {
     const problema = await resposta.json().catch(() => null)
     throw new ErroApi(resposta.status, problema?.detail ?? 'A bilheteria não conseguiu responder')
   }
+  if (resposta.status === 204) return null as T
   return resposta.json().catch(semResposta)
 }
+
+/** Devolve null se ninguém está conectado. */
+export const buscarConta = () => chamar<Conta | null>('/conta')
+
+export const criarConta = (email: string, nome: string, senha: string) =>
+  chamar<void>('/conta', envio({ email, nome, senha }))
+
+export const entrar = (email: string, senha: string) =>
+  chamar<void>('/conta/entrar', envio(new URLSearchParams({ email, senha })))
+
+export const sair = () => chamar<void>('/conta/sair', envio({}))
 
 export const buscarAssentos = (sessaoId: string) => chamar<Assento[]>(`/sessoes/${encodeURIComponent(sessaoId)}/assentos`)
 
 export const buscarIngresso = (codigo: string) =>
   chamar<Ingresso>(`/reservas/${encodeURIComponent(codigo)}`)
+
+/** Todos os ingressos da conta conectada. */
+export const buscarIngressos = () => chamar<Ingresso[]>('/reservas')
 
 /** Falha se a bilheteria não responder: sem resposta, não dá para dizer que a compra não existe. */
 export const compraExiste = (codigo: string) =>
@@ -94,11 +128,7 @@ export function novoCodigo() {
 
 /** O código vem de quem compra: repetir o pedido com o mesmo código não compra de novo. */
 export async function reservar(codigo: string, sessaoId: number, assentoIds: number[], nomeCliente: string) {
-  const resposta = await chamar<{ codigo: string } | null>('/reservas', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ codigo, sessaoId, assentoIds, nomeCliente }),
-  })
+  const resposta = await chamar<{ codigo: string } | null>('/reservas', envio({ codigo, sessaoId, assentoIds, nomeCliente }))
   if (resposta?.codigo !== codigo) throw new ErroApi(0, 'A resposta não confirma a compra')
 }
 

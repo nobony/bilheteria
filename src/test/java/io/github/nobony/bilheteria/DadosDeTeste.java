@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /**
- * Cria salas, lugares e sessões para os testes. Os nomes são sorteados porque o banco não é limpo entre eles.
+ * Cria salas, lugares, sessões e contas para os testes. Os nomes são sorteados porque o banco não é limpo entre eles.
  * Entra no banco como dono, porque o papel da API não pode criar nada disso.
  */
 class DadosDeTeste {
@@ -42,6 +42,13 @@ class DadosDeTeste {
         long evento = inserir("insert into evento (nome, publicado) values (?, true) returning id", "Show");
         return inserir("insert into sessao (evento_id, sala_id, horario) values (?, ?, now() + ?::interval) returning id",
                 evento, sala, daquiA);
+    }
+
+    /** Conta que ninguém consegue abrir: o hash não é de senha nenhuma. */
+    UsuarioLogado novoUsuario() {
+        String email = "teste-" + UUID.randomUUID() + "@exemplo.com";
+        long id = inserir("insert into usuario (email, nome, senha_hash) values (?, 'Ana', '-') returning id", email);
+        return new UsuarioLogado(id, email, "Ana", "-");
     }
 
     void alterar(String sql, Object... valores) {

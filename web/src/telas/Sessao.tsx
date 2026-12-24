@@ -2,77 +2,113 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
 import { buscarAssentos, compraExiste, ErroApi, novoCodigo, reservar, useCatalogo, type Assento } from '../api'
+import { useConta, type IdaAoLogin } from '../conta'
 import { data, dia, hora, lista, preco, useTitulo } from '../formato'
-import { guardar } from '../guardados'
 import { Mapa } from '../mapa'
-import { Aviso, AvisoDeFalha, Carregando } from '../pecas'
+import { Aviso, AvisoDeFalha, Campo, Carregando } from '../pecas'
+import { apagarRascunho, guardarRascunho, lerRascunho } from '../rascunho'
 
 const MAXIMO = 6
 const INTERVALO_MS = 10_000
 
 const NAO_SABEMOS =
-  'A conexão falhou e ainda não sabemos se a compra foi concluída. Vamos conferir de novo em instantes. Se preferir, tente de novo: a mesma compra não é feita duas vezes.'
+  'Ainda não sabemos se a compra foi concluída. Vamos conferir de novo em instantes. Se preferir, tente de novo: a mesma compra não é feita duas vezes.'
 const NAO_ENCONTRADA =
-  'A conexão falhou e a compra não apareceu na bilheteria até agora. Pode tentar de novo: a mesma compra não é feita duas vezes.'
+  'A resposta não chegou, e a compra não apareceu na bilheteria até agora. Pode tentar de novo: a mesma compra não é feita duas vezes.'
+const VENCEU_NA_DUVIDA =
+  'Seu acesso venceu antes de sabermos se a compra foi concluída. Use o botão abaixo para entrar de novo: a mesma compra não é feita duas vezes.'
 
+const RECUSADO: Record<number, string> = {
+  400: 'A bilheteria não aceitou o pedido. Confira se o nome não tem símbolos estranhos.',
+  409: 'Alguém reservou um desses lugares antes de você. Confira o mapa e tente de novo.',
+}
+
+/** Quando outra pessoa entra, a key muda e a tela começa de novo, com o que o rascunho permite a ela. */
 export function TelaSessao() {
   const { id = '' } = useParams()
+  const { conta, falhou } = useConta()
+  // Se o acesso vence, a tela continua sendo da última pessoa: ela ainda vai entrar de novo.
+  const ultimoEmail = useRef<string>(undefined)
+  if (conta) ultimoEmail.current = conta.email
+
+  if (conta === undefined && !falhou) return <Carregando texto="Abrindo a sala" />
+  return <Compra key={ultimoEmail.current ?? ''} id={id} email={ultimoEmail.current} />
+}
+
+function Compra({ id, email }: { id: string; email?: string }) {
   const navegar = useNavigate()
   const { catalogo, falhou, carregar } = useCatalogo()
+  const { conta, acessoVenceu } = useConta()
 
+  const [rascunho] = useState(() => lerRascunho(id, email))
   const [assentos, setAssentos] = useState<Assento[]>()
   const [mapaFalhou, setMapaFalhou] = useState(false)
-  const [escolhidos, setEscolhidos] = useState<Assento[]>([])
-  const [nome, setNome] = useState('')
-  const [mensagem, setMensagem] = useState('')
+  const [escolhidos, setEscolhidos] = useState(rascunho.escolhidos)
+  const [nomeEscrito, setNome] = useState(rascunho.nome)
+  const nome = nomeEscrito ?? conta?.nome ?? ''
+  const [mensagem, setMensagem] = useState(rascunho.emDuvida ? NAO_SABEMOS : '')
   const [enviando, setEnviando] = useState(false)
-
-  // Um código por visita a esta tela, sorteado antes do envio. É com ele que se descobre se a compra foi gravada.
-  const [codigo] = useState(novoCodigo)
 
   // Os refs guardam o valor atual para quem roda fora da renderização: o relógio e o envio.
   const enviandoRef = useRef(false)
-  const incertoRef = useRef(false) // vira true quando um envio fica sem resposta clara
+  const emDuvidaRef = useRef(rascunho.emDuvida)
   const escolhidosRef = useRef(escolhidos)
   escolhidosRef.current = escolhidos
 
-  /** Mostra o mapa novo e tira da seleção só o que outra pessoa comprou. Devolve o que saiu. */
+  useEffect(() => {
+    guardarRascunho(id, { escolhidos, nome: nomeEscrito, email: email ?? rascunho.email, emDuvida: emDuvidaRef.current })
+  }, [id, escolhidos, nomeEscrito, email, rascunho])
+
+  /** Lembra o código de um envio sem resposta, até na página recarregada. Sem código, a dúvida acabou. */
+  function marcarDuvida(codigo?: string) {
+    emDuvidaRef.current = codigo
+    guardarRascunho(id, { emDuvida: codigo })
+  }
+
+  /** Mostra o mapa novo e tira da seleção só o que outra pessoa comprou. */
   const aplicarMapa = useCallback((mapa: Assento[]) => {
     const ocupados = new Set(mapa.filter((a) => a.ocupado).map((a) => a.id))
     const perdidos = escolhidosRef.current.filter((a) => ocupados.has(a.id))
     setAssentos(mapa)
     setMapaFalhou(false)
-    if (perdidos.length > 0) {
-      setEscolhidos((atuais) => atuais.filter((a) => !ocupados.has(a.id)))
-      const nomes = lista(perdidos.map((a) => a.nome))
-      setMensagem(
-        perdidos.length === 1
-          ? `Alguém reservou o lugar ${nomes} antes de você. Ele saiu da sua seleção; escolha outro no mapa.`
-          : `Alguém reservou os lugares ${nomes} antes de você. Eles saíram da sua seleção; escolha outros no mapa.`,
-      )
-    }
-    return perdidos
+    if (perdidos.length === 0) return
+    setEscolhidos((atuais) => atuais.filter((a) => !ocupados.has(a.id)))
+    const nomes = lista(perdidos.map((a) => a.nome))
+    setMensagem(
+      perdidos.length === 1
+        ? `Alguém reservou o lugar ${nomes} antes de você. Ele saiu da sua seleção; escolha outro no mapa.`
+        : `Alguém reservou os lugares ${nomes} antes de você. Eles saíram da sua seleção; escolha outros no mapa.`,
+    )
   }, [])
 
-  const irAoIngresso = useCallback(() => {
-    guardar(codigo)
+  const irAoIngresso = useCallback((codigo: string) => {
+    apagarRascunho(id)
     navegar(`/ingresso/${codigo}`, { replace: true })
-  }, [codigo, navegar])
+  }, [id, navegar])
 
   const atualizar = useCallback(async () => {
+    let mapa: Assento[] | undefined
     try {
-      const mapa = await buscarAssentos(id)
-      // Os lugares podem aparecer ocupados pela própria compra. Por isso o mapa não muda durante o envio e,
-      // depois de um envio incerto, a compra é procurada antes de dizer que outra pessoa os levou.
-      const comprado = incertoRef.current && (await compraExiste(codigo))
+      // O mapa vem antes: se foi a própria compra que ocupou os lugares, a consulta seguinte já a encontra.
+      mapa = await buscarAssentos(id)
+      const codigo = emDuvidaRef.current
+      const comprado = codigo && (await compraExiste(codigo))
+      // Durante um envio o mapa não muda: os lugares podem aparecer ocupados pela própria compra.
       if (enviandoRef.current) return
-      if (comprado) return irAoIngresso()
+      if (comprado) return irAoIngresso(codigo)
       setMensagem((atual) => (atual === NAO_SABEMOS ? NAO_ENCONTRADA : atual))
       aplicarMapa(mapa)
-    } catch {
-      setMapaFalhou(true)
+    } catch (erro) {
+      if ((erro as ErroApi).status === 401) {
+        // Mostra o mapa sem mexer na seleção: os lugares ocupados podem ser desta compra.
+        setAssentos(mapa)
+        acessoVenceu()
+        setMensagem(VENCEU_NA_DUVIDA)
+      } else {
+        setMapaFalhou(true)
+      }
     }
-  }, [id, codigo, aplicarMapa, irAoIngresso])
+  }, [id, aplicarMapa, irAoIngresso, acessoVenceu])
 
   useEffect(() => {
     atualizar()
@@ -111,53 +147,50 @@ export function TelaSessao() {
     }
   }
 
+  /** Vai entrar na conta e volta para cá. O rascunho espera nesta aba. */
+  function irEntrar(motivo: IdaAoLogin['motivo']) {
+    navegar('/entrar', { state: { volta: `/sessao/${id}`, motivo } satisfies IdaAoLogin })
+  }
+
   async function comprar(e: FormEvent) {
     e.preventDefault()
     // O ref muda na hora; o estado só na próxima renderização, tarde demais para um clique duplo.
     if (enviandoRef.current) return
-    if (escolhidos.length === 0) {
-      setMensagem('Escolha pelo menos um lugar no mapa.')
-      return
-    }
-    if (!/\p{L}/u.test(nome)) {
-      setMensagem('Escreva o nome que vai no ingresso, com pelo menos uma letra.')
-      return
-    }
+    if (escolhidos.length === 0) return setMensagem('Escolha pelo menos um lugar no mapa.')
+    if (!conta) return irEntrar(emDuvidaRef.current ? 'venceu' : 'comprar')
+    if (!/\p{L}/u.test(nome)) return setMensagem('Escreva o nome que vai no ingresso, com pelo menos uma letra.')
+
+    // Enquanto há dúvida, as novas tentativas usam o mesmo código. Assim a compra não é feita duas vezes.
+    const duvidaAnterior = emDuvidaRef.current
+    const codigo = duvidaAnterior ?? novoCodigo()
+    marcarDuvida(codigo)
     enviandoRef.current = true
     setEnviando(true)
     setMensagem('')
     try {
       await reservar(codigo, Number(id), escolhidos.map((a) => a.id), nome.trim())
-      irAoIngresso()
+      return irAoIngresso(codigo)
     } catch (erro) {
-      await explicar(erro as ErroApi)
       enviandoRef.current = false
-      setEnviando(false)
+      await explicar(erro as ErroApi, duvidaAnterior)
     }
+    setEnviando(false)
   }
 
-  /** Diz por que o envio não deu certo. Se a compra foi gravada mesmo assim, leva ao ingresso. */
-  async function explicar(erro: ErroApi) {
-    const recusado = erro.status >= 400 && erro.status < 500
-    if (!recusado) incertoRef.current = true
-
-    let motivo = `${erro.message}.`
-    if (!recusado) motivo = NAO_ENCONTRADA
-    if (erro.status === 400) motivo = 'A bilheteria não aceitou o pedido. Confira se o nome não tem símbolos estranhos.'
-    if (erro.status === 409) motivo = 'Alguém reservou um desses lugares antes de você. Confira o mapa e tente de novo.'
-
-    if (erro.status !== 409 && !incertoRef.current) {
-      setMensagem(`${motivo} Nada foi reservado.`)
-      return
+  /** Diz por que o envio não deu certo e confere o mapa. */
+  async function explicar({ status, message }: ErroApi, duvidaAnterior?: string) {
+    if (status >= 400 && status < 500) {
+      // Este envio foi recusado e não gravou nada. Mas um anterior, sem resposta, ainda pode estar a caminho.
+      marcarDuvida(duvidaAnterior)
+      if (status === 401) {
+        acessoVenceu()
+        return irEntrar('venceu')
+      }
+      setMensagem(RECUSADO[status] ?? `${message}.`)
+    } else {
+      setMensagem(NAO_SABEMOS)
     }
-    try {
-      // O mapa vem antes: se foi a própria compra que ocupou os lugares, a consulta seguinte já a encontra.
-      const mapa = await buscarAssentos(id)
-      if (await compraExiste(codigo)) return irAoIngresso()
-      if (aplicarMapa(mapa).length === 0) setMensagem(motivo)
-    } catch {
-      setMensagem(incertoRef.current ? NAO_SABEMOS : motivo)
-    }
+    await atualizar()
   }
 
   return (
@@ -189,11 +222,13 @@ export function TelaSessao() {
         <dl>
           <div><dt>{escolhidos.length} × {preco(sessao.precoCentavos)}</dt><dd>{preco(escolhidos.length * sessao.precoCentavos)}</dd></div>
         </dl>
-        <label htmlFor="nome">Nome no ingresso</label>
-        <input id="nome" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={80} autoComplete="name" required />
-        <p className="canhoto-mensagem" role="alert">{mensagem}</p>
+        <Campo
+          id="nome" rotulo="Nome no ingresso" value={nome} onChange={(e) => setNome(e.target.value)}
+          maxLength={80} autoComplete="name" required
+        />
+        <p className="mensagem" role="alert">{mensagem}</p>
         <button className="botao" type="submit" disabled={enviando}>
-          {enviando ? 'Reservando' : 'Reservar lugares'}
+          {enviando ? 'Reservando' : conta === null ? 'Entrar e reservar' : 'Reservar lugares'}
         </button>
         <p className="canhoto-nota">É uma demonstração: nada é cobrado.</p>
       </form>

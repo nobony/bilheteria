@@ -1,21 +1,6 @@
-import { Component, type ReactNode } from 'react'
-import { Link, NavLink, useLocation } from 'react-router'
+import { Component, type ComponentProps, type ReactNode } from 'react'
 
 import { Lambe } from './lambe'
-
-export function Topo() {
-  const noInicio = useLocation().pathname === '/'
-  return (
-    <header className="topo">
-      {/* No início, o nome da casa já está em letras grandes na fachada. */}
-      {!noInicio && <Link className="topo-marca" to="/">Bilheteria</Link>}
-      <nav aria-label="Principal">
-        <NavLink to="/" end>Em cartaz</NavLink>
-        <NavLink to="/ingressos">Meus ingressos</NavLink>
-      </nav>
-    </header>
-  )
-}
 
 export function Rodape() {
   return (
@@ -24,6 +9,23 @@ export function Rodape() {
         A Bilheteria é um projeto de portfólio. Os filmes, as peças e as salas são inventados, e nada é cobrado.
       </p>
     </footer>
+  )
+}
+
+interface CampoProps extends ComponentProps<'input'> {
+  id: string
+  rotulo: string
+  ajuda?: string
+}
+
+/** Rótulo e linha de preencher, como em um formulário de papel. */
+export function Campo({ id, rotulo, ajuda, ...resto }: CampoProps) {
+  return (
+    <div className="campo">
+      <label htmlFor={id}>{rotulo}</label>
+      <input id={id} aria-describedby={ajuda && `${id}-ajuda`} {...resto} />
+      {ajuda && <p id={`${id}-ajuda`}>{ajuda}</p>}
+    </div>
   )
 }
 

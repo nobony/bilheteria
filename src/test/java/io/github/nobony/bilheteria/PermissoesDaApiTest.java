@@ -45,11 +45,12 @@ class PermissoesDaApiTest {
         long sala = dados.novaSala();
         long lugar = dados.novosAssentos(sala, 1).getFirst();
         long sessao = dados.novaSessao(sala, "1 day");
+        long ana = dados.novoUsuario().id();
         UUID codigo = UUID.randomUUID();
 
-        service.reservar(codigo, sessao, Set.of(lugar), "Ana");
+        service.reservar(codigo, ana, sessao, Set.of(lugar), "Ana");
 
-        assertThat(reservas.buscarPorCodigo(codigo)).hasSize(1);
+        assertThat(reservas.buscarPorCodigo(codigo, ana)).hasSize(1);
         assertThat(catalogo.listarEventos()).isNotEmpty();
         assertThat(catalogo.listarSessoes()).isNotEmpty();
     }
@@ -60,6 +61,11 @@ class PermissoesDaApiTest {
             "delete from reserva where false",
             "update reserva set nome_cliente = 'Outra pessoa' where false",
             "update sessao set preco_centavos = 1 where false",
+            "insert into usuario (email, nome, senha_hash, papel) values ('x@x', 'x', 'x', 'administrador')",
+            "update usuario set papel = 'administrador' where false",
+            "update usuario set senha_hash = 'x' where false",
+            "delete from usuario where false",
+            "update reserva set usuario_id = 1 where false",
             "insert into evento (nome) values ('Invasor')",
             "create table invasora (id int)",
             "create temporary table invasora (id int)",
@@ -121,6 +127,26 @@ class PermissoesDaApiTest {
                         "assento: SELECT",
                         "sessao: SELECT",
                         "reserva: SELECT",
-                        "reserva: INSERT");
+                        "reserva: INSERT",
+                        "usuario: SELECT",
+                        "usuario: INSERT",
+                        "spring_session: SELECT",
+                        "spring_session: INSERT",
+                        "spring_session: UPDATE",
+                        "spring_session: DELETE",
+                        "spring_session_attributes: SELECT",
+                        "spring_session_attributes: INSERT",
+                        "spring_session_attributes: UPDATE",
+                        "spring_session_attributes: DELETE");
+    }
+
+    /** Sem a coluna "papel" nesta lista, a API não tem como criar um administrador. */
+    @Test
+    void aoCriarContaSoPreencheEstasColunas() {
+        assertThat(jdbc.sql("""
+                select column_name::text from information_schema.columns
+                where table_name = 'usuario' and has_column_privilege('usuario', column_name, 'INSERT')
+                """).query(String.class).list())
+                .containsExactlyInAnyOrder("email", "nome", "senha_hash");
     }
 }

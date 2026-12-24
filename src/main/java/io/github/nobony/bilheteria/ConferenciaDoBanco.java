@@ -19,7 +19,8 @@ class ConferenciaDoBanco {
     @PostConstruct
     void conferir() {
         try {
-            jdbc.sql("select 1 from evento, sala, assento, sessao, reserva limit 0").query().listOfRows();
+            jdbc.sql("select 1 from evento, sala, assento, sessao, reserva, usuario, spring_session,"
+                    + " spring_session_attributes limit 0").query().listOfRows();
         } catch (DataAccessException e) {
             throw new IllegalStateException("""
                     O banco não está pronto para a API. Confira se ele está no ar, se as migrações já rodaram \
