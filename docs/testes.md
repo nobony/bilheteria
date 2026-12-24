@@ -6,16 +6,25 @@ Roda com `./mvnw test` e na CI, a cada push na `main` e em cada pull request.
 
 | Teste | O que garante |
 |---|---|
-| `ReservaConcorrenteTest` | 50 pedidos juntos para o mesmo lugar: um `201` e 49 `409`. 50 compras de 3 lugares disputando 8: só `201` ou `409`, nenhuma pela metade, nenhum lugar repetido. Pedidos juntos com o mesmo código: uma compra só |
+| `ReservaConcorrenteTest` | 50 pedidos juntos para o mesmo lugar: um `201` e 49 `409`. 50 compras de 3 lugares disputando 8: só `201` ou `409`, nenhuma pela metade, nenhum lugar repetido. Não prova a proteção contra *deadlock*: [ele passa mesmo sem a ordenação](etapas/00-base.md#o-que-não-deu-certo). Pedidos juntos com o mesmo código: uma compra só |
 | `CompraTest` | As regras da compra: tudo ou nada, preço do dia, sessão que já começou, lugar de outra sala, evento não publicado e pedido repetido |
 | `ContratoHttpTest` | As respostas da API a pedidos fora da regra: sete lugares, nome vazio ou com caractere invisível, sessão inexistente, `Accept` errado e corpo grande |
+| `PermissoesDaApiTest` | O papel da API consegue ler o catálogo e reservar, e é recusado ao apagar ou alterar reservas, mudar preço, criar evento ou tabela, ler o histórico do Flyway, virar dono, criar large objects e ler arquivos do servidor. Também não entra nos bancos `postgres` e `template1`. As permissões são comparadas com uma lista exata: uma a mais quebra o teste |
 | `ProgramacaoDemoTest` | Rodar `demo.sql` duas vezes não duplica nada |
 
-A CI também verifica os tipos e constrói as telas, confere o Ansible e constrói a imagem. **As telas não têm teste automático**: foram conferidas à mão no navegador.
+Os testes usam duas conexões. A aplicação entra como `bilheteria_api`, igual à produção. O Flyway e `DadosDeTeste`, que cria salas e sessões, entram como dono.
+
+Papéis são do servidor PostgreSQL inteiro, então o banco `bilheteria_teste` usa o mesmo papel do banco real. Por isso os testes não mexem na senha dele: recebem a que existe em `DB_API_SENHA`. Quem prepara o papel é o playbook, na máquina, e um passo do `ci.yml`, na CI.
+
+Na CI, o papel nasce com poderes de sobra, e os testes conferem que a migração os retira.
+
+`scripts/testar-imagem.sh` cobre o que o `./mvnw test` não alcança, com a imagem pronta e um banco vazio: a API se recusa a subir antes da migração, o perfil `migracao` termina com código 0, e a API sobe e lista as sessões. Ele cria e apaga os próprios containers e roda na CI depois da construção da imagem.
+
+A CI também verifica os tipos e constrói as telas e confere o Ansible. **As telas não têm teste automático**: foram conferidas à mão no navegador.
 
 ## O que foi experimento pontual
 
-Feitos uma vez, em 24/12/2026, **antes das correções que eles motivaram**. Os scripts não foram guardados, então estes números não podem ser reproduzidos com um comando do repositório.
+Feitos uma vez, em 24/12/2026, **antes das correções que eles motivaram** e quando a API ainda usava o dono do banco. Os scripts não foram guardados, então estes números não podem ser reproduzidos com um comando do repositório.
 
 | Experimento | Resultado |
 |---|---|
@@ -24,3 +33,5 @@ Feitos uma vez, em 24/12/2026, **antes das correções que eles motivaram**. Os 
 | Banco morto e religado após 5 s | A API voltou a responder em cerca de 10 s |
 | Conexão com o banco congelada | A API não se recuperava. Motivou o `socketTimeout` |
 | Limite de memória do container da API | Com 160 MB não sobe, com 192 MB cai sob carga, com 256 MB aguentou |
+
+As medições seguintes estão no registro de cada etapa: [base, depois das correções](etapas/00-base.md#provas), e [papel do banco](etapas/01-papel-do-banco.md#provas).

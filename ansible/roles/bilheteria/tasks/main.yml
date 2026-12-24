@@ -1,14 +1,37 @@
 ---
+- name: Conferir as duas senhas do cofre
+  ansible.builtin.assert:
+    that:
+      - vault_db_senha is defined and vault_api_senha is defined
+      # Sem aspas, uma senha só de números vira número.
+      - vault_db_senha is string and vault_api_senha is string
+      - vault_db_senha | length > 0 and vault_api_senha | length > 0
+      - vault_db_senha != vault_api_senha
+      # Quebra de linha e outros caracteres de controle: as senhas são lidas uma linha por vez.
+      - (vault_db_senha ~ vault_api_senha) is not search('[\x00-\x1f]')
+      # O Spring trocaria ${nome} pelo valor de uma configuração.
+      - "'${' not in vault_db_senha and '${' not in vault_api_senha"
+    quiet: true
+    fail_msg: >-
+      O cofre precisa de duas senhas diferentes: vault_db_senha (dono do banco) e vault_api_senha (papel da API).
+      Cada uma deve ficar entre aspas, em uma linha só (sem "|") e sem "${".
+      Nada foi alterado. Se falta a segunda, veja "Acrescentar a senha da API ao cofre" no README.
+
 - name: Criar o volume dos dados
   containers.podman.podman_volume:
     name: "{{ bilheteria_volume }}"
     state: present
 
-- name: Guardar a senha do banco no Podman
+- name: Guardar as senhas no Podman
   containers.podman.podman_secret:
-    name: "{{ bilheteria_segredo }}"
-    data: "{{ vault_db_senha }}"
+    name: "{{ item.nome }}"
+    data: "{{ item.senha }}"
     state: present
+  loop:
+    - nome: "{{ bilheteria_segredo }}"
+      senha: "{{ vault_db_senha }}"
+    - nome: "{{ bilheteria_api_segredo }}"
+      senha: "{{ vault_api_senha }}"
   no_log: true
 
 - name: Criar o pod
@@ -32,10 +55,69 @@
       POSTGRES_USER: bilheteria
       POSTGRES_PASSWORD_FILE: "/run/secrets/{{ bilheteria_segredo }}"
       # Exige a senha também em conexões por localhost, que é como a API chega ao banco dentro do pod.
-      # O PostgreSQL só lê isto ao criar o volume; um volume que já existe continua como estava.
+      # O PostgreSQL só lê isto ao criar o volume; os volumes antigos são corrigidos mais abaixo.
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
     volumes:
       - "{{ bilheteria_volume }}:/var/lib/postgresql"
+
+# Pergunta por 127.0.0.1 porque, enquanto cria o volume, o PostgreSQL só atende pelo socket.
+- name: Esperar o banco aceitar conexões
+  ansible.builtin.command:
+    argv: [podman, exec, "{{ bilheteria_db_container }}", pg_isready, -h, 127.0.0.1, -U, bilheteria]
+  register: bilheteria_banco
+  until: bilheteria_banco.rc == 0
+  retries: 30
+  delay: 2
+  changed_when: false
+
+# Em volumes antigos, quem chegasse por localhost entrava como dono sem senha, e a API chega por localhost.
+# Testa também a conexão, e não só o arquivo: uma execução interrompida pode ter mudado o arquivo sem recarregar.
+- name: Exigir senha em localhost
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - --user=postgres
+      - "{{ bilheteria_db_container }}"
+      - sh
+      - -euc
+      - |
+        entra_sem_senha() { psql -w -h "$1" -U bilheteria -c 'select 1'; }
+        if grep -Eq '^\s*host[^#]*\strust(\s|#|$)' "$PGDATA/pg_hba.conf" ||
+            entra_sem_senha 127.0.0.1 || entra_sem_senha ::1; then
+            sed -Ei 's/^(\s*host[^#]*\s)trust(\s|#|$)/\1scram-sha-256\2/' "$PGDATA/pg_hba.conf"
+            psql -U bilheteria -c 'select pg_reload_conf()'
+            echo regra corrigida
+        fi
+  register: bilheteria_pg_hba
+  changed_when: "'regra corrigida' in bilheteria_pg_hba.stdout"
+
+- name: Confirmar que o banco recusa quem chega sem senha
+  block:
+    - name: Tentar entrar sem senha
+      ansible.builtin.command:
+        argv: [podman, exec, "{{ bilheteria_db_container }}", psql, -w, -h, "{{ item }}", -U, bilheteria, -c, select 1]
+      loop: [127.0.0.1, "::1"]
+      register: bilheteria_sem_senha
+      until: bilheteria_sem_senha.rc != 0
+      retries: 5
+      delay: 1
+      changed_when: false
+      failed_when: bilheteria_sem_senha.rc == 0
+  rescue:
+    - name: Parar porque o banco aceita conexão sem senha
+      ansible.builtin.fail:
+        msg: >-
+          O banco deixa o dono entrar por localhost sem senha, e o playbook não conseguiu corrigir a regra.
+          A API não foi trocada. Veja as regras com
+          "podman exec {{ bilheteria_db_container }} psql -U bilheteria -c 'table pg_hba_file_rules'".
+          No arquivo pg_hba.conf, troque "trust" por "scram-sha-256" nas linhas "host" e rode o playbook de novo.
+
+- name: Definir a senha do dono do banco
+  ansible.builtin.include_tasks: definir_senha.yml
+  vars:
+    bilheteria_papel: bilheteria
+    bilheteria_papel_senha: "{{ vault_db_senha }}"
 
 - name: Construir a imagem da API
   containers.podman.podman_image:
@@ -43,20 +125,78 @@
     path: "{{ bilheteria_projeto }}"
     state: build
     force: true
-  register: bilheteria_imagem
+
+# A mesma imagem da API, com o perfil "migracao": aplica as migrações como dono, cria a programação fictícia e termina.
+- name: Migrar o banco
+  ansible.builtin.command:
+    argv:
+      - podman
+      - run
+      - --rm
+      - --replace
+      - "--name={{ bilheteria_migracao_container }}"
+      - "--pod={{ bilheteria_pod }}"
+      - "--secret={{ bilheteria_segredo }},type=env,target=DB_SENHA"
+      - "--env=SPRING_PROFILES_ACTIVE={{ ['migracao', bilheteria_perfil] | select | join(',') }}"
+      - "{{ bilheteria_api_imagem }}:latest"
+  register: bilheteria_migracao
+  # Conta só mudança nas tabelas. A programação fictícia ganha um dia novo a cada dia.
+  changed_when: "'Successfully applied' in bilheteria_migracao.stdout"
+  failed_when: false
+
+- name: Parar se a migração falhou
+  ansible.builtin.fail:
+    msg: |-
+      A migração falhou com o código {{ bilheteria_migracao.rc }}. A API não foi trocada: a que estava no ar continua.
+      Código acima de 128 quer dizer que o container foi morto antes de terminar. Fim da saída:
+      {% for linha in (bilheteria_migracao.stdout_lines + bilheteria_migracao.stderr_lines)[-20:] %}
+      {{ linha }}
+      {% endfor %}
+  when: bilheteria_migracao.rc != 0
+
+# Todo papel pode mudar a própria configuração. Um "só leitura" gravado ali derrubaria todas as compras.
+# O \gexec executa os comandos que a consulta escreveu: apaga a configuração e fecha as conexões que a usavam.
+# Sem configuração gravada, a consulta não devolve nada e nada muda.
+- name: Desfazer configurações gravadas no papel da API
+  ansible.builtin.command:
+    argv: [podman, exec, --interactive, "{{ bilheteria_db_container }}", psql, -v, ON_ERROR_STOP=1, -U, bilheteria]
+    stdin: |
+      select 'alter role bilheteria_api ' || coalesce('in database ' || quote_ident(datname) || ' ', '') || 'reset all',
+             format('select pg_terminate_backend(pid) from pg_stat_activity where usename = %L', 'bilheteria_api')
+      from pg_db_role_setting left join pg_database on pg_database.oid = setdatabase
+      where setrole = 'bilheteria_api'::regrole
+      \gexec
+  register: bilheteria_api_configuracao
+  changed_when: "'ALTER ROLE' in bilheteria_api_configuracao.stdout"
+
+# Vem depois da migração, que é quem cria o papel.
+- name: Definir a senha do papel da API
+  ansible.builtin.include_tasks: definir_senha.yml
+  vars:
+    bilheteria_papel: bilheteria_api
+    bilheteria_papel_senha: "{{ vault_api_senha }}"
+
+# O número do segredo muda quando a senha muda. Ele vai como etiqueta no container, para o Ansible perceber
+# que a API em execução ainda tem a senha antiga, mesmo se uma execução anterior parou no meio.
+- name: Ver o número do segredo da API
+  ansible.builtin.command:
+    argv: [podman, secret, inspect, --format, "{{ '{{.ID}}' }}", "{{ bilheteria_api_segredo }}"]
+  register: bilheteria_api_segredo_id
+  changed_when: false
 
 - name: Rodar a API
   containers.podman.podman_container:
     name: "{{ bilheteria_api_container }}"
     pod: "{{ bilheteria_pod }}"
     image: "{{ bilheteria_api_imagem }}:latest"
+    # Compara a imagem pelo conteúdo, e não só pelo nome: código novo troca o container.
+    image_strict: true
     state: started
-    recreate: "{{ bilheteria_imagem.changed }}"
     restart_policy: on-failure
-    env:
-      SPRING_PROFILES_ACTIVE: "{{ bilheteria_perfil }}"
+    label:
+      segredo: "{{ bilheteria_api_segredo_id.stdout }}"
     secrets:
-      - "{{ bilheteria_segredo }},type=env,target=DB_SENHA"
+      - "{{ bilheteria_api_segredo }},type=env,target=DB_API_SENHA"
 
 - name: Esperar a API responder
   ansible.builtin.uri:

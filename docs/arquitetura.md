@@ -2,7 +2,7 @@
 
 ## Visão geral
 
-Dois containers rodam no mesmo pod: a API e o banco. As telas não têm container próprio, porque são arquivos prontos dentro da imagem da API.
+Dois containers rodam no mesmo pod: a API e o banco. Um terceiro, o de migração, aparece por alguns segundos a cada execução do playbook. As telas não têm container próprio, porque são arquivos prontos dentro da imagem da API.
 
 ```mermaid
 flowchart LR
@@ -11,13 +11,17 @@ flowchart LR
     subgraph maquina["Máquina (Fedora, Podman sem root)"]
         subgraph pod["pod bilheteria"]
             api["bilheteria-api<br/>Spring Boot + telas<br/>porta 8080"]
+            migracao["bilheteria-migracao<br/>mesma imagem da API<br/>roda e termina"]
             db["bilheteria-db<br/>PostgreSQL 18<br/>porta 5432"]
-            api -- "localhost:5432" --> db
+            api -- "papel bilheteria_api" --> db
+            migracao -- "dono: bilheteria" --> db
         end
-        segredo["segredo<br/>bilheteria_db_senha"]
+        segredoapi["segredo<br/>bilheteria_api_senha"]
+        segredodono["segredo<br/>bilheteria_db_senha"]
         volume[("volume<br/>bilheteria-dados")]
-        segredo -.-> api
-        segredo -.-> db
+        segredoapi -.-> api
+        segredodono -.-> migracao
+        segredodono -.-> db
         db --> volume
     end
 
@@ -27,7 +31,7 @@ flowchart LR
 - **Pod:** os containers dividem a mesma rede, por isso a API acha o banco em `localhost`.
 - **Portas:** só aceitam conexões da própria máquina. A 5432 também é publicada, para rodar os testes e a API fora do container.
 - **Volume:** guarda os dados. Apagar o container do banco não apaga as reservas.
-- **Segredo:** o banco lê a senha de um arquivo em `/run/secrets`; a API a recebe na variável `DB_SENHA`.
+- **Segredos:** o banco lê a senha do dono de um arquivo em `/run/secrets`, e o container de migração a recebe na variável `DB_SENHA`. A API recebe só a senha do próprio papel, em `DB_API_SENHA`. A senha do dono nunca entra no container da API.
 
 ## Tabelas
 
@@ -40,9 +44,31 @@ erDiagram
     assento ||--o{ reserva : ocupa
 ```
 
-O Flyway cria as tabelas quando a API inicia, pelos arquivos de `src/main/resources/db/migration`. Um arquivo que já foi aplicado não pode ser editado: mudança no banco é sempre um arquivo novo.
-
 Uma compra de três lugares grava três linhas em `reserva`, com o mesmo `codigo`.
+
+## Quem pode o quê no banco
+
+| Papel | Quem usa | O que pode |
+|---|---|---|
+| `bilheteria` | O container de migração e a manutenção (`podman exec`) | Tudo: é o dono das tabelas e superusuário |
+| `bilheteria_api` | A API | Ler `evento`, `sala`, `assento`, `sessao` e `reserva`, e inserir em `reserva` |
+
+A API não altera nem apaga reservas, não muda preços e não cria tabelas. Uma tabela nova nasce fechada para ela: a migração que a cria precisa dar a permissão, e `PermissoesDaApiTest` precisa ser atualizado junto. O motivo está na [decisão 8](decisoes/008-papel-da-api-e-migracao-separada.md).
+
+## Migração
+
+O Flyway aplica os arquivos de `src/main/resources/db/migration`, em ordem. Um arquivo que já foi aplicado não pode ser editado: mudança no banco é sempre um arquivo novo.
+
+Isso acontece em um passo separado, antes de a API nova subir. O playbook roda a mesma imagem com o perfil `migracao` (`application-migracao.properties`), que:
+
+1. entra no banco como dono;
+2. aplica as migrações que faltam;
+3. com o perfil `demo` ligado, cria a programação fictícia dos próximos 30 dias;
+4. termina, com código 0 se deu certo.
+
+A API sobe com o Flyway desligado. Ao iniciar, `ConferenciaDoBanco` tenta ler as cinco tabelas. Se não consegue, a API para e escreve o motivo no log. Isso pega um banco vazio, mas não uma migração que faltou em tabelas que já existem.
+
+Como a API anterior continua atendendo durante a migração, cada migração precisa ser compatível com ela. Acrescentar é seguro; apagar ou renomear uma coluna em uso pede dois passos, em versões diferentes.
 
 ## O caminho de uma compra
 
@@ -67,7 +93,7 @@ O motivo dessa escolha está na [decisão 7](decisoes/007-codigo-gerado-pelo-cli
 
 A API espera até 5 segundos por uma conexão livre e até 10 por uma resposta do banco (`socketTimeout`). Sem o segundo limite, uma conexão congelada prenderia o pedido para sempre. Ao estourar o tempo, `FalhasDoBanco` responde `503` e pede para tentar de novo, sem afirmar que nada foi gravado.
 
-O limite de 10 segundos vale também para as migrações do Flyway: uma que demore mais do que isso será interrompida.
+As migrações não têm limite de tempo, porque podem demorar mais: se o banco congelar durante uma delas, o playbook espera até alguém interromper.
 
 ## Dois pedidos ao mesmo tempo
 
@@ -113,9 +139,19 @@ As dependências são copiadas antes do código. Se só o código mudou, o Podma
 | Role | Usa `sudo` | O que faz |
 |---|---|---|
 | `servidor` | sim | Instala o Podman e a coleção do Ansible para ele |
-| `bilheteria` | não | Cria volume, segredo, pod, banco, imagem e API, e espera a API responder |
+| `bilheteria` | não | Cria volume, segredos, pod e banco, constrói a imagem, migra o banco, sobe a API e espera ela responder |
 
-A imagem é reconstruída a cada execução, mas o cache produz a mesma imagem quando nada mudou. A API só é recriada quando a imagem muda (`recreate: "{{ bilheteria_imagem.changed }}"`).
+A ordem da role `bilheteria`:
+
+1. Confere se as duas senhas estão no cofre e se servem. Se não, para antes de mexer em qualquer coisa.
+2. Cria volume, segredos, pod e banco, e espera o banco aceitar conexões.
+3. Garante que o banco exige senha em `localhost`, também em volumes antigos.
+4. Confere a senha do dono e a altera se for diferente da do cofre.
+5. Constrói a imagem e migra o banco. Se falhar aqui, a API anterior continua no ar, e o playbook mostra o código de saída e as últimas 20 linhas da migração.
+6. Apaga configurações gravadas no papel da API, se houver, e dá a ele login e senha.
+7. Troca a API, se preciso, e espera ela responder.
+
+A imagem é reconstruída a cada execução, mas o cache produz a mesma imagem quando nada mudou. A API só é recriada quando o container em execução difere do que deveria ser: outra imagem (`image_strict`) ou outra senha (a etiqueta `segredo`, com o número do segredo do Podman). Como a comparação é com o container, e não com o que mudou nesta execução, uma execução interrompida se resolve rodando o playbook de novo.
 
 Para rodar só a segunda parte, sem `sudo`:
 

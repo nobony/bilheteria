@@ -1,0 +1,18 @@
+# Etapas
+
+Cada etapa concluída tem um registro: o problema, o que mudou, o que as revisões acharam e as provas. Uma etapa só fecha com o registro escrito, pelo [modelo](modelo.md).
+
+| Etapa | Assunto | Situação |
+|---|---|---|
+| 0 | [Base: compra sem venda dupla, telas, Ansible e CI](00-base.md) | concluída |
+| 1 | [Papel do banco com privilégios mínimos para a API](01-papel-do-banco.md) | concluída |
+| 2 | Login com papéis de cliente e administrador | a fazer |
+| 3 | Cadastro de eventos, salas, sessões e assentos | a fazer |
+| 4 | Reserva temporária do assento, com expiração | a fazer |
+| 5 | Pagamento simulado, cancelamento e histórico | a fazer |
+| 6 | Documentação OpenAPI e limite de pedidos por cliente | a fazer |
+| 7 | Redis, só onde houver ganho medido | a fazer |
+| 8 | Testes automáticos das telas | a fazer |
+| 9 | Teste de carga com 500 usuários em k6 | a fazer |
+| 10 | Volta à versão anterior, início automático e backup | a fazer |
+| 11 | OpenShift | a fazer |

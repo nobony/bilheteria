@@ -19,28 +19,27 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
+@Import(DadosDeTeste.class)
 class ReservaConcorrenteTest {
 
     private static final int PEDIDOS = 50;
 
     @Autowired
-    JdbcClient jdbc;
+    DadosDeTeste dados;
 
     @Value("${local.server.port}")
     int porta;
 
-    DadosDeTeste dados;
     List<Long> assentos;
     long sessao;
 
     @BeforeEach
     void preparar() {
-        dados = new DadosDeTeste(jdbc);
         long sala = dados.novaSala();
         assentos = dados.novosAssentos(sala, 8);
         sessao = dados.novaSessao(sala, "1 day");

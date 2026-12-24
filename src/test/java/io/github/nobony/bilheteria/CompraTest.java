@@ -10,17 +10,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.server.ResponseStatusException;
 
 @SpringBootTest
 @ActiveProfiles("test")
+@Import(DadosDeTeste.class)
 class CompraTest {
 
     @Autowired
-    JdbcClient jdbc;
+    DadosDeTeste dados;
 
     @Autowired
     ReservaService service;
@@ -28,7 +29,6 @@ class CompraTest {
     @Autowired
     ReservaRepository reservas;
 
-    DadosDeTeste dados;
     long sala;
     long a1;
     long a2;
@@ -36,7 +36,6 @@ class CompraTest {
 
     @BeforeEach
     void preparar() {
-        dados = new DadosDeTeste(jdbc);
         sala = dados.novaSala();
         var assentos = dados.novosAssentos(sala, 2);
         a1 = assentos.get(0);
@@ -75,9 +74,9 @@ class CompraTest {
 
     @Test
     void ingressoGuardaOPrecoDoDiaDaCompra() {
-        jdbc.sql("update sessao set preco_centavos = 2800 where id = ?").param(sessao).update();
+        dados.alterar("update sessao set preco_centavos = 2800 where id = ?", sessao);
         UUID codigo = comprar(sessao, Set.of(a1));
-        jdbc.sql("update sessao set preco_centavos = 9900 where id = ?").param(sessao).update();
+        dados.alterar("update sessao set preco_centavos = 9900 where id = ?", sessao);
 
         assertThat(reservas.buscarPorCodigo(codigo).getFirst().precoCentavos()).isEqualTo(2800);
     }
@@ -100,8 +99,7 @@ class CompraTest {
 
     @Test
     void eventoNaoPublicadoNaoVendeNemMostraOMapa() {
-        jdbc.sql("update evento set publicado = false where id = (select evento_id from sessao where id = ?)")
-                .param(sessao).update();
+        dados.alterar("update evento set publicado = false where id = (select evento_id from sessao where id = ?)", sessao);
 
         assertThatThrownBy(() -> comprar(sessao, Set.of(a1))).isInstanceOf(ResponseStatusException.class);
 

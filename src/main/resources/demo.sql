@@ -43,7 +43,7 @@ from (values
 join evento e on e.cartaz = g.cartaz
 join sala s on s.nome = g.sala
 cross join lateral (
-    select (now() at time zone 'America/Sao_Paulo')::date + i as data from generate_series(0, 6) i
+    select (now() at time zone 'America/Sao_Paulo')::date + i as data from generate_series(0, 29) i
 ) dia
 on conflict (sala_id, horario) do nothing;
 
@@ -58,7 +58,7 @@ from (values
 join evento e on e.cartaz = g.cartaz
 join sala s on s.nome = 'Palco Principal'
 cross join lateral (
-    select (now() at time zone 'America/Sao_Paulo')::date + i as data from generate_series(0, 6) i
+    select (now() at time zone 'America/Sao_Paulo')::date + i as data from generate_series(0, 29) i
 ) dia
 where extract(dow from dia.data)::int = any (g.dias)
 on conflict (sala_id, horario) do nothing;
