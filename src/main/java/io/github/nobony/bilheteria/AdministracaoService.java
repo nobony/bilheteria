@@ -2,6 +2,7 @@ package io.github.nobony.bilheteria;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.Set;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
@@ -22,7 +23,12 @@ class AdministracaoService {
 
     private final AdministracaoRepository cadastro;
 
-    AdministracaoService(AdministracaoRepository cadastro) {
+    private final ReservaRepository reservas;
+    private final PagamentoRepository pagamentos;
+
+    AdministracaoService(AdministracaoRepository cadastro, ReservaRepository reservas, PagamentoRepository pagamentos) {
+        this.reservas = reservas;
+        this.pagamentos = pagamentos;
         this.cadastro = cadastro;
     }
 
@@ -88,15 +94,25 @@ class AdministracaoService {
         cadastro.registrar(quem, "mudou o preço da sessão " + id + " para " + precoCentavos + " centavos");
     }
 
-    void cancelarSessao(long quem, long id) {
-        try {
-            if (cadastro.cancelarSessao(id) == 0) {
-                throw naoEncontrado();
-            }
-        } catch (DataIntegrityViolationException e) {
-            throw recusar(HttpStatus.CONFLICT, "Esta sessão já tem ingresso vendido e não pode ser cancelada");
+    /** Com "devolver", cancela antes os ingressos vendidos e estorna os pagamentos, tudo na mesma transação. */
+    void cancelarSessao(long quem, long id, boolean devolver) {
+        // A trava vem antes de olhar as reservas: nenhuma compra entra entre a devolução e o cancelamento.
+        if (!cadastro.travarSessaoFutura(id)) {
+            throw naoEncontrado();
         }
-        cadastro.registrar(quem, "cancelou a sessão " + id);
+        String devolvidos = "";
+        if (devolver) {
+            var lugares = reservas.cancelarDaSessao(id);
+            var compras = Set.copyOf(lugares);
+            pagamentos.estornar(compras);
+            devolvidos = ", devolvendo " + lugares.size() + " lugares de " + compras.size() + " compras";
+        }
+        try {
+            cadastro.cancelarSessao(id);
+        } catch (DataIntegrityViolationException e) {
+            throw recusar(HttpStatus.CONFLICT, "Esta sessão já tem ingresso vendido. Cancele com devolução");
+        }
+        cadastro.registrar(quem, "cancelou a sessão " + id + devolvidos);
     }
 
     /** Nenhuma linha mudada quer dizer que ela não existe ou que alguém a mudou depois que a tela foi aberta. */

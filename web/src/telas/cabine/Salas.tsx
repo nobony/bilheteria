@@ -4,8 +4,8 @@ import { arquivarSala, criarSala, type Sala } from '../../administracao'
 import type { Assento, Tipo } from '../../api'
 import { useTitulo } from '../../formato'
 import { Mapa } from '../../mapa'
-import { Campo } from '../../pecas'
-import { Cabine, Opcoes, TIPOS, useEnvio, type Pronto } from './Cabine'
+import { Opcoes, Campo } from '../../pecas'
+import { Cabine, TIPOS, useEnvio, type Pronto } from './Cabine'
 
 const MAXIMO = 20
 const vale = (numero: number) => Number.isInteger(numero) && numero >= 1 && numero <= MAXIMO

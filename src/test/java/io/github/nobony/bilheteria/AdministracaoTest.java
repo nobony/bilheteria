@@ -287,7 +287,7 @@ class AdministracaoTest {
         long sessao = criar("/admin/sessoes", sessao(evento, sala, DIA + "T20:00", preco));
         UUID codigo = UUID.randomUUID();
         long lugar = dados.contar("select min(id) from assento where sala_id = ?", sala);
-        service.reservar(codigo, ana.id(), sessao, Set.of(lugar), "Ana", preco);
+        service.reservar(codigo, ana.id(), sessao, Set.of(lugar), "Ana", preco, false);
         return new Venda(sala, evento, sessao, codigo);
     }
 

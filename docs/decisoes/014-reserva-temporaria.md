@@ -21,7 +21,7 @@ Três cuidados contra *deadlock*:
 
 ## Consequências
 
-- Ingresso vendido continua sem `update` nem `delete`. A API só apaga em `reserva_temporaria` e nas tabelas de acesso.
+- Esta decisão não mexe nas permissões dos ingressos. A API só apaga em `reserva_temporaria` e nas tabelas de acesso.
 - A tabela guarda linhas vencidas, no máximo uma por lugar de cada sessão.
 - Toda consulta nova à tabela precisa de `expira_em > now()`.
 - Guardar seis lugares são seis comandos.
@@ -31,7 +31,7 @@ Três cuidados contra *deadlock*:
 
 ## Alternativas
 
-- **Coluna de situação em `reserva`** (guardada ou vendida): a API passaria a precisar de `update` e `delete` na tabela dos ingressos, que hoje nem isso tem.
+- **Coluna de situação em `reserva`** (guardada ou vendida): a API passaria a precisar de `update` e `delete` na tabela dos ingressos, que hoje não tem `delete` e só altera a data do [cancelamento](016-cancelamento-sem-apagar.md).
 - **Limpeza agendada:** mais uma peça para falhar, e entre uma passada e outra o lugar vencido ainda pareceria ocupado.
 - **Redis com TTL:** um serviço a mais para operar, e a guarda e a venda deixariam de caber na mesma transação.
 - **Um `advisory lock` por assento:** a trava de transação dura só um pedido, e a guarda precisa durar minutos.

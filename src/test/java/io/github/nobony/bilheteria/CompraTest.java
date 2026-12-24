@@ -67,8 +67,8 @@ class CompraTest {
     void repetirOMesmoPedidoNaoCompraDeNovo() {
         UUID codigo = UUID.randomUUID();
 
-        service.reservar(codigo, ana, sessao, Set.of(a1), "Ana", null);
-        service.reservar(codigo, ana, sessao, Set.of(a1), "Ana", null);
+        service.reservar(codigo, ana, sessao, Set.of(a1), "Ana", null, false);
+        service.reservar(codigo, ana, sessao, Set.of(a1), "Ana", null, false);
 
         assertThat(reservas.buscarPorCodigo(codigo, ana)).hasSize(1);
         assertThat(ocupados()).isEqualTo(1);
@@ -80,7 +80,7 @@ class CompraTest {
         long bruno = dados.novoUsuario().id();
 
         // A mesma exceção de um lugar ocupado, mesmo com o lugar livre.
-        assertThatThrownBy(() -> service.reservar(codigo, bruno, sessao, Set.of(a2), "Bruno", null))
+        assertThatThrownBy(() -> service.reservar(codigo, bruno, sessao, Set.of(a2), "Bruno", null, false))
                 .isInstanceOf(DuplicateKeyException.class);
 
         assertThat(reservas.buscarPorCodigo(codigo, bruno)).isEmpty();
@@ -93,7 +93,7 @@ class CompraTest {
         UUID codigo = comprar(sessao, Set.of(a1));
         dados.alterar("update reserva set usuario_id = null where codigo = ?", codigo);
 
-        assertThatThrownBy(() -> service.reservar(codigo, ana, sessao, Set.of(a2), "Ana", null))
+        assertThatThrownBy(() -> service.reservar(codigo, ana, sessao, Set.of(a2), "Ana", null, false))
                 .isInstanceOf(DuplicateKeyException.class);
 
         assertThat(reservas.buscarPorCodigo(codigo, ana)).isEmpty();
@@ -136,7 +136,7 @@ class CompraTest {
 
     private UUID comprar(long sessaoId, Set<Long> assentos) {
         UUID codigo = UUID.randomUUID();
-        service.reservar(codigo, ana, sessaoId, assentos, "Ana", null);
+        service.reservar(codigo, ana, sessaoId, assentos, "Ana", null, false);
         return codigo;
     }
 

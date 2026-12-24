@@ -47,6 +47,29 @@ export function Campo({ id, rotulo, ajuda, erro, ...resto }: Anotacoes & { rotul
   )
 }
 
+interface OpcoesProps<T extends string> {
+  nome: string
+  legenda: string
+  opcoes: [T, ReactNode][]
+  valor: T
+  mudar: (valor: T) => void
+}
+
+/** Escolha entre poucas opções, todas à vista. São botões de rádio: as setas do teclado andam entre eles. */
+export function Opcoes<T extends string>({ nome, legenda, opcoes, valor, mudar }: OpcoesProps<T>) {
+  return (
+    <fieldset className="opcoes">
+      <legend>{legenda}</legend>
+      {opcoes.map(([opcao, rotulo]) => (
+        <label key={opcao}>
+          <input type="radio" name={nome} checked={valor === opcao} onChange={() => mudar(opcao)} />
+          <span>{rotulo}</span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
 /** Quadradinho da classificação indicativa, com as cores usadas no Brasil. */
 export function Classificacao({ valor }: { valor: string }) {
   const texto = valor === 'L' ? 'Livre para todos os públicos' : `Não recomendado para menores de ${valor} anos`

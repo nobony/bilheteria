@@ -124,7 +124,7 @@ class AdministracaoRepository {
                 select s.id, s.evento_id, e.nome as evento, s.sala_id, sa.nome as sala, s.horario,
                        s.horario + coalesce(s.duracao_min, e.duracao_min) * interval '1 minute' as fim,
                        s.preco_centavos, s.versao,
-                       (select count(*) from reserva r where r.sessao_id = s.id) as vendidos,
+                       (select count(*) from reserva r where r.sessao_id = s.id and r.cancelada_em is null) as vendidos,
                        (select count(*) from assento a where a.sala_id = s.sala_id) as lugares
                 from sessao s
                 join evento e on e.id = s.evento_id
@@ -166,6 +166,18 @@ class AdministracaoRepository {
                 .param("versao", versao)
                 .param("precoCentavos", precoCentavos)
                 .update();
+    }
+
+    /**
+     * "for update" espera as compras e os cancelamentos em andamento nesta sessão, e faz os novos esperarem.
+     * Devolve false se ela não existe, já começou ou já foi cancelada.
+     */
+    boolean travarSessaoFutura(long id) {
+        return jdbc.sql("select id from sessao where id = :id and horario > now() and not cancelada for update")
+                .param("id", id)
+                .query(Long.class)
+                .optional()
+                .isPresent();
     }
 
     int cancelarSessao(long id) {

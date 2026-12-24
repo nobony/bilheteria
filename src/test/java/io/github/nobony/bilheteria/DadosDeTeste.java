@@ -1,5 +1,6 @@
 package io.github.nobony.bilheteria;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -55,6 +56,19 @@ class DadosDeTeste {
         UsuarioLogado usuario = novoUsuario();
         alterar("update usuario set papel = 'administrador' where id = ?", usuario.id());
         return usuario;
+    }
+
+    /** Ninguém grava nem estorna pagamento até fechar o que é devolvido. */
+    AutoCloseable travarPagamentos() throws SQLException {
+        var conexao = bancoDoDono.getConnection();
+        conexao.setAutoCommit(false);
+        try (var comando = conexao.createStatement()) {
+            comando.execute("lock table pagamento in share mode");
+        }
+        return () -> {
+            conexao.rollback();
+            conexao.close();
+        };
     }
 
     void alterar(String sql, Object... valores) {

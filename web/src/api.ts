@@ -45,6 +45,12 @@ export interface Ingresso extends EstiloDoCartaz {
   horario: string
   totalCentavos: number
   assentos: string[]
+  compradoEm: string
+  /** Nulo em uma compra sem pagamento registrado. */
+  pago: { valorCentavos: number; quando: string } | null
+  canceladoEm: string | null
+  estornadoEm: string | null
+  sessaoCancelada: boolean
 }
 
 export interface Conta {
@@ -114,6 +120,10 @@ export const buscarIngresso = (codigo: string) =>
 /** Todos os ingressos da conta conectada. */
 export const buscarIngressos = () => chamar<Ingresso[]>('/reservas')
 
+/** Cancela a compra inteira. Repetir não faz nada de novo. */
+export const cancelarCompra = (codigo: string) =>
+  chamar<null>(`/reservas/${encodeURIComponent(codigo)}/cancelamento`, envio({}))
+
 /** Falha se a bilheteria não responder: sem resposta, não dá para dizer que a compra não existe. */
 export const compraExiste = (codigo: string) =>
   buscarIngresso(codigo).then(
@@ -133,14 +143,18 @@ export function novoCodigo() {
   return hex.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5')
 }
 
+/** O pagamento é simulado: não há número de cartão, só a escolha do que vai acontecer. */
+export type Cartao = 'aprova' | 'recusa'
+
 /**
  * O código vem de quem compra: repetir o pedido com o mesmo código não compra de novo.
  * O preço é o que a pessoa viu: se ele mudou, a bilheteria recusa em vez de vender por outro valor.
  */
 export async function reservar(
   codigo: string, sessaoId: number, assentoIds: number[], nomeCliente: string, precoCentavos: number,
+  pagamento: Cartao,
 ) {
-  const pedido = envio({ codigo, sessaoId, assentoIds, nomeCliente, precoCentavos })
+  const pedido = envio({ codigo, sessaoId, assentoIds, nomeCliente, precoCentavos, pagamento })
   const resposta = await chamar<{ codigo: string } | null>('/reservas', pedido)
   if (resposta?.codigo !== codigo) throw new ErroApi(0, 'A resposta não confirma a compra')
 }

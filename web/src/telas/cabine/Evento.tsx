@@ -5,9 +5,9 @@ import { criarEvento, mudarEvento, publicar, type DadosDoEvento, type EventoDaCa
 import type { ErroApi, EstiloDoCartaz } from '../../api'
 import { Cartaz, temDesenho } from '../../cartazes'
 import { useTitulo } from '../../formato'
-import { Campo, Classificacao, ligar, Rotulado } from '../../pecas'
+import { Opcoes, Campo, Classificacao, ligar, Rotulado } from '../../pecas'
 import { TelaNaoEncontrada } from '../NaoEncontrada'
-import { Cabine, Opcoes, TIPOS, useEnvio, type Pronto } from './Cabine'
+import { Cabine, TIPOS, useEnvio, type Pronto } from './Cabine'
 import { SessoesDoEvento } from './Sessoes'
 
 const SINOPSE_MAXIMO = 500

@@ -16,7 +16,7 @@ O dono era necessário porque a própria API criava as tabelas ao iniciar.
 
 ## Consequências
 
-- Uma API invadida não apaga nem altera reservas, não cria tabelas, não cria nem promove administradores e não vira dono. Mas pode se passar por um administrador que já exista. O que ela ainda consegue está logo abaixo.
+- Uma API invadida não apaga reservas nem pagamentos, não muda o que está escrito em um ingresso, não cria tabelas, não cria nem promove administradores e não vira dono. Mas pode se passar por um administrador que já exista. O que ela ainda consegue está logo abaixo.
 - Se a migração falha, a API anterior continua no ar. Em troca, toda migração precisa ser compatível com a versão anterior da API.
 - Uma tabela nova nasce fechada para a API. A migração precisa dar a permissão, e um teste compara a lista completa.
 - A programação fictícia não se renova mais sozinha todo dia. Ela cobre 30 dias e é renovada a cada execução do playbook.
@@ -35,6 +35,8 @@ Revisto na etapa 2, que deu à API as tabelas de contas e de acessos, e na etapa
 - criar contas, sempre de cliente;
 - gravar reservas que o Java recusaria: com preço zero, em assento de outra sala, com o código de outra compra, em nome de outra pessoa, em sessão que já começou ou de evento fora de cartaz. Essas regras estão no Java. O banco garante que o assento não se repete na sessão, que o preço não é negativo, que sessão e assento existem e que a sessão não foi cancelada.
 
+**A mais desde a etapa 5:** cancelar o ingresso de qualquer pessoa, e com isso cancelar também uma sessão que estava vendida; marcar um estorno sem cancelar, ou cancelar sem estornar; e gravar o pagamento com o valor que quiser. Nada disso ela desfaz, e o dono do banco consegue desfazer só desligando o gatilho.
+
 **A mais desde a etapa 3**, sem precisar passar por nenhum administrador:
 
 - mudar nome, tipo, sinopse, crédito, duração, classificação e cartaz tipográfico de qualquer evento, publicar e tirar de cartaz;
@@ -46,9 +48,9 @@ Revisto na etapa 2, que deu à API as tabelas de contas e de acessos, e na etapa
 
 Ou seja: estraga a vitrine e as vendas **seguintes**. Tirar um evento de cartaz ou cancelar uma sessão, o dono do banco desfaz.
 
-**Continua sem conseguir**, porque não tem a permissão ou porque uma restrição recusa: mudar o preço, o lugar, a sala, o horário ou o nome do evento de um ingresso vendido; escolher o `id`, a data da compra ou o nome do evento de uma reserva; cancelar uma sessão com venda; pôr duas sessões ao mesmo tempo em uma sala; apagar qualquer coisa do catálogo; e apagar ou ler `registro_admin`. O tipo, a classificação e o cartaz mostrados no ingresso são os atuais do evento, e esses ela muda. O motivo de cada proteção está nas decisões [11](011-cadastro-sem-apagar.md) e [12](012-sala-sem-sobreposicao.md).
+**Continua sem conseguir**, porque não tem a permissão ou porque uma restrição recusa: mudar o preço, o lugar, a sala, o horário ou o nome do evento de um ingresso vendido; escolher o `id`, a data da compra ou o nome do evento de uma reserva; cancelar uma sessão sem antes cancelar os ingressos dela; desfazer um cancelamento ou um estorno; pôr duas sessões ao mesmo tempo em uma sala; apagar qualquer coisa do catálogo; e apagar ou ler `registro_admin`. O tipo, a classificação e o cartaz mostrados no ingresso são os atuais do evento, e esses ela muda. O motivo de cada proteção está nas decisões [11](011-cadastro-sem-apagar.md) e [12](012-sala-sem-sobreposicao.md).
 
-O pagamento (etapa 5) muda o que se grava, e precisa rever as reservas que só o Java recusa.
+O [pagamento](015-pagamento-simulado.md) não levou para o banco as regras de reserva que só o Java confere.
 
 **Porque o PostgreSQL permite a qualquer papel conectado:**
 

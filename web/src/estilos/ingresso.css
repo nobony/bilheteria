@@ -22,6 +22,56 @@
   background: var(--tinta);
 }
 
+/* Carimbo do ingresso cancelado. Fica acima do nome do evento, sem cobrir nenhum dado. */
+.ingresso-carimbo {
+  align-self: flex-start;
+  margin: 0 0 20px;
+  transform: rotate(-4deg);
+  padding: 2px 16px;
+  border: 8px double var(--vermelho);
+  color: var(--vermelho);
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  font-weight: 900;
+  font-stretch: var(--estreita);
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.balcao-historico,
+.cancelamento {
+  max-width: 1160px;
+  margin: 24px auto 0;
+}
+
+.historico {
+  font-weight: 650;
+}
+
+.cancelamento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+}
+
+.cancelamento p {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+
+.cancelamento p:empty {
+  display: none;
+}
+
+.cancelamento .botao {
+  background: var(--tinta);
+}
+
+.cancelamento .botao:hover {
+  background: var(--papel);
+  color: var(--tinta);
+}
+
 .ingresso-corpo {
   display: flex;
   flex-direction: column;
@@ -145,8 +195,14 @@
   margin-top: 16px;
 }
 
-.gaveta > ul {
+.grupo {
   margin-top: 32px;
+}
+
+.grupo > h2 {
+  margin-bottom: 12px;
+  font-size: 2rem;
+  font-stretch: var(--media);
 }
 
 .gaveta li + li {
@@ -166,6 +222,28 @@
   mask:
     radial-gradient(circle 6px at 0 50%, transparent 97%, #000) 0 0 / 51% 16px repeat-y,
     radial-gradient(circle 6px at 100% 50%, transparent 97%, #000) 100% 0 / 51% 16px repeat-y;
+}
+
+.guardado-cancelado {
+  background: var(--cinza);
+  color: var(--tinta);
+}
+
+a.guardado-cancelado:focus-visible {
+  outline-color: var(--tinta);
+}
+
+a.guardado-cancelado:hover {
+  color: var(--papel);
+}
+
+.guardado-selo {
+  display: inline-block;
+  margin-left: 12px;
+  padding: 0 8px;
+  border: 3px solid;
+  font-size: 1rem;
+  text-transform: uppercase;
 }
 
 a.guardado:hover {
@@ -282,6 +360,7 @@ a.guardado:focus-visible {
   .topo,
   .rodape,
   .balcao-acoes,
+  .cancelamento,
   .pular {
     display: none;
   }
@@ -289,6 +368,12 @@ a.guardado:focus-visible {
   .balcao {
     padding: 0;
     background: none;
+    color: var(--tinta);
+  }
+
+  .ingresso-carimbo {
+    font-size: 2.5rem;
+    print-color-adjust: exact;
   }
 
   /* No papel, o ingresso vira um retângulo com linha de corte. */

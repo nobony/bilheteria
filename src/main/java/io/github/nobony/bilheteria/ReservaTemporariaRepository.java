@@ -94,7 +94,8 @@ class ReservaTemporariaRepository {
 
     boolean algumVendido(long sessaoId, Collection<Long> assentoIds) {
         return jdbc.sql("""
-                select exists (select 1 from reserva where sessao_id = :sessaoId and assento_id in (:assentoIds))
+                select exists (select 1 from reserva
+                               where sessao_id = :sessaoId and assento_id in (:assentoIds) and cancelada_em is null)
                 """)
                 .param("sessaoId", sessaoId)
                 .param("assentoIds", assentoIds)

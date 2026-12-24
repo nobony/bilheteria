@@ -89,7 +89,7 @@ class ReservaTemporariaTest {
 
     @Test
     void lugarVendidoNaoEGuardado() {
-        compras.reservar(UUID.randomUUID(), ana, sessao, lugares(0), "Ana", null);
+        compras.reservar(UUID.randomUUID(), ana, sessao, lugares(0), "Ana", null, false);
 
         assertThatThrownBy(() -> temporarias.guardar(bruno, sessao, lugares(1, 0)))
                 .isInstanceOf(DuplicateKeyException.class);
@@ -169,7 +169,7 @@ class ReservaTemporariaTest {
     void comprarOQueGuardeiApagaAGuarda() {
         temporarias.guardar(ana, sessao, lugares(0, 1));
 
-        compras.reservar(UUID.randomUUID(), ana, sessao, lugares(0, 1), "Ana", null);
+        compras.reservar(UUID.randomUUID(), ana, sessao, lugares(0, 1), "Ana", null, false);
 
         assertThat(temporarias.buscar(ana)).isEmpty();
         assertThat(guardados()).isZero();
@@ -181,7 +181,7 @@ class ReservaTemporariaTest {
     void naoSeCompraOQueOutraPessoaGuardou() {
         temporarias.guardar(ana, sessao, lugares(0));
 
-        assertThatThrownBy(() -> compras.reservar(UUID.randomUUID(), bruno, sessao, lugares(1, 0), "Bruno", null))
+        assertThatThrownBy(() -> compras.reservar(UUID.randomUUID(), bruno, sessao, lugares(1, 0), "Bruno", null, false))
                 .isInstanceOf(DuplicateKeyException.class);
 
         assertThat(vendidos()).isZero();
@@ -193,7 +193,7 @@ class ReservaTemporariaTest {
         temporarias.guardar(ana, sessao, lugares(0));
         envelhecer(ana);
 
-        compras.reservar(UUID.randomUUID(), ana, sessao, lugares(0), "Ana", null);
+        compras.reservar(UUID.randomUUID(), ana, sessao, lugares(0), "Ana", null, false);
 
         assertThat(vendidos()).isEqualTo(1);
     }
@@ -204,7 +204,7 @@ class ReservaTemporariaTest {
         temporarias.guardar(ana, sessao, lugares(0));
         dados.alterar("update sessao set preco_centavos = 4000 where id = ?", sessao);
 
-        assertThatThrownBy(() -> compras.reservar(UUID.randomUUID(), ana, sessao, lugares(1), "Ana", 2800))
+        assertThatThrownBy(() -> compras.reservar(UUID.randomUUID(), ana, sessao, lugares(1), "Ana", 2800, false))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("412");
 
         assertThat(temporarias.buscar(ana).orElseThrow().assentoIds()).containsExactly(assentos.getFirst());
@@ -214,10 +214,10 @@ class ReservaTemporariaTest {
     @Test
     void repetirACompraNaoMexeNoQueFoiGuardadoDepois() {
         UUID codigo = UUID.randomUUID();
-        compras.reservar(codigo, ana, sessao, lugares(0), "Ana", null);
+        compras.reservar(codigo, ana, sessao, lugares(0), "Ana", null, false);
         temporarias.guardar(ana, sessao, lugares(1));
 
-        compras.reservar(codigo, ana, sessao, lugares(0), "Ana", null);
+        compras.reservar(codigo, ana, sessao, lugares(0), "Ana", null, false);
 
         assertThat(temporarias.buscar(ana).orElseThrow().assentoIds()).containsExactly(assentos.get(1));
         assertThat(vendidos()).isEqualTo(1);
@@ -329,7 +329,7 @@ class ReservaTemporariaTest {
             for (int i = 0; i < pessoas.size(); i++) {
                 long pessoa = pessoas.get(i);
                 pedidos.add(i % 2 == 0
-                        ? tentativa(() -> compras.reservar(UUID.randomUUID(), pessoa, sessaoNova, lugares(0, 1), "Ana", null))
+                        ? tentativa(() -> compras.reservar(UUID.randomUUID(), pessoa, sessaoNova, lugares(0, 1), "Ana", null, false))
                         : tentativa(() -> temporarias.guardar(pessoa, sessaoNova, lugares(1, 0))));
             }
 

@@ -12,12 +12,15 @@ Um significado para cada termo. Se o código usar outro nome, o código está er
 | **Sala arquivada** | Não recebe sessões novas. As marcadas continuam |
 | **Assento** ou **lugar** | Uma cadeira de uma sala, como A10. "Assento" no código, "lugar" na tela |
 | **Sessão** | Um evento, em uma sala, em um horário, com um preço |
-| **Sessão cancelada** | Não vai mais acontecer. Libera a sala. Só se cancela uma sessão sem venda |
-| **Reserva** | Um assento ocupado em uma sessão. É uma linha da tabela `reserva` |
+| **Sessão cancelada** | Não vai mais acontecer. Libera a sala. Se tem ingresso válido, só se cancela com devolução |
+| **Reserva** | Um assento comprado em uma sessão. É uma linha da tabela `reserva`. Ocupa o lugar enquanto não é cancelada |
 | **Reserva temporária** | Lugares guardados por 10 minutos para quem está decidindo. "Guardados" na tela, tabela `reserva_temporaria`. Não é venda |
 | **Compra** | As reservas feitas juntas, com o mesmo código: de 1 a 6 lugares |
 | **Código** | O UUID que identifica a compra. Abre o ingresso só para a conta que comprou |
 | **Ingresso** | A compra mostrada na tela, com lugares, horário e total |
+| **Pagamento** | A cobrança simulada de uma compra. Uma linha da tabela `pagamento` |
+| **Cancelamento** | A compra deixa de valer e os lugares voltam à venda. Nada é apagado |
+| **Estorno** ou **devolução** | O pagamento marcado como devolvido. "Estorno" no código, "devolvido" na tela |
 | **Programação fictícia** | Os eventos inventados do perfil `demo` |
 
 "Sessão" aqui é sempre a do filme ou da peça, nunca a de um usuário conectado. Para isso, o termo é "acesso".

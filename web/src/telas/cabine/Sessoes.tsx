@@ -39,9 +39,9 @@ function LinhaDaSessao({ sessao, carregar }: { sessao: SessaoDaCabine; carregar:
   }
 
   function cancelar() {
-    mandar(() => cancelarSessao(sessao.id), (erro) => {
-      // 404: a sessão já não existe como a tela a mostra.
-      if (erro.status === 404) carregar()
+    mandar(() => cancelarSessao(sessao.id, sessao.vendidos > 0), (erro) => {
+      // 404: a sessão já não existe como a tela a mostra. 409: venderam enquanto a tela mostrava zero.
+      if (erro.status === 404 || erro.status === 409) carregar()
       return undefined
     })
   }
@@ -57,9 +57,7 @@ function LinhaDaSessao({ sessao, carregar }: { sessao: SessaoDaCabine; carregar:
           <button className="botao-texto" onClick={() => abrir('preco')} aria-label={`${preco(sessao.precoCentavos)}, mudar o preço de ${nome}`}>
             {preco(sessao.precoCentavos)}
           </button>
-          {sessao.vendidos === 0 && (
-            <button className="botao-texto" onClick={() => abrir('cancelar')} aria-label={`Cancelar a sessão de ${nome}`}>Cancelar</button>
-          )}
+          <button className="botao-texto" onClick={() => abrir('cancelar')} aria-label={`Cancelar a sessão de ${nome}`}>Cancelar</button>
         </span>
       )}
       {aberto === 'preco' && (
@@ -76,9 +74,13 @@ function LinhaDaSessao({ sessao, carregar }: { sessao: SessaoDaCabine; carregar:
       )}
       {aberto === 'cancelar' && (
         <div className="agenda-acao">
-          <p>Cancelar {nome}? Não dá para desfazer.</p>
+          <p>
+            Cancelar {nome}? Não dá para desfazer.
+            {sessao.vendidos === 1 && ' 1 lugar vendido será cancelado, e o que foi pago por ele, devolvido.'}
+            {sessao.vendidos > 1 && ` ${sessao.vendidos} lugares vendidos serão cancelados, e o que foi pago, devolvido.`}
+          </p>
           <button className="carimbo" autoFocus disabled={enviando} onClick={cancelar}>
-            Cancelar a sessão
+            {sessao.vendidos > 0 ? 'Cancelar e devolver' : 'Cancelar a sessão'}
           </button>
           <button className="botao-texto" onClick={() => abrir()}>Voltar</button>
         </div>
@@ -179,7 +181,7 @@ function NovaSessao({ evento, salas, sessoes, carregar }: { evento: EventoDaCabi
       </div>
       <p className="cabine-nota">
         Ocupa a sala por {evento.duracaoMin} minutos e mais 15 de intervalo. Depois de criada, só o preço muda.
-        Para trocar dia, hora ou sala, cancele e crie outra.
+        Para trocar dia, hora ou sala, cancele e crie outra; o que foi vendido é devolvido.
       </p>
     </form>
   )

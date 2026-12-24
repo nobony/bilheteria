@@ -17,6 +17,7 @@ Endereço local: `http://localhost:8080`. Os corpos são JSON, os horários est�
 | `POST` | `/reservas` | login, CSRF | Compra de 1 a 6 lugares |
 | `GET` | `/reservas` | login | Lista os ingressos de quem está conectado |
 | `GET` | `/reservas/{codigo}` | login | Mostra um ingresso de quem está conectado |
+| `POST` | `/reservas/{codigo}/cancelamento` | login, CSRF | Cancela a compra inteira e estorna |
 | | `/admin/**` | administrador, CSRF | [Cadastro](#administração) |
 | `GET` | `/actuator/health` | | Informa se a aplicação está no ar |
 
@@ -89,7 +90,7 @@ curl -s -c cookies -b cookies http://localhost:8080/conta   # recebe o XSRF-TOKE
 ]
 ```
 
-Em ordem de horário. Sessões que já começaram ou foram canceladas não aparecem. `livres` desconta os lugares vendidos e os guardados, inclusive os de quem está perguntando.
+Em ordem de horário. Sessões que já começaram ou foram canceladas não aparecem. `livres` desconta os lugares vendidos (sem os cancelados) e os guardados, inclusive os de quem está perguntando.
 
 ## `GET /sessoes/{sessaoId}/assentos`
 
@@ -142,6 +143,7 @@ curl -i -b cookies http://localhost:8080/reservas \
 | `assentoIds` | de 1 a 6 lugares; repetidos contam uma vez |
 | `nomeCliente` | obrigatório, até 80 caracteres, com ao menos uma letra e sem caracteres invisíveis (de controle ou de formatação) |
 | `precoCentavos` | opcional: o preço de um lugar que a pessoa viu. Se já é outro, a resposta é `412` e nada é gravado |
+| `pagamento` | opcional e [simulado](decisoes/015-pagamento-simulado.md): `aprova` (o padrão) ou `recusa`. Com `recusa`, a resposta é `402`, nada é vendido e o que estava guardado continua |
 
 O corpo pode ter até 16 KB.
 
@@ -151,7 +153,7 @@ Resposta `201`:
 {"codigo": "b61ca85a-22ae-47a2-a065-0206ed474b48"}
 ```
 
-**Repetir o pedido é seguro quando ele leva `codigo`.** Se já existe uma compra com esse código, a resposta é a mesma (`201` e o código) e nada é gravado de novo, mesmo que os lugares ou o nome sejam outros. Vale a primeira compra; `GET /reservas/{codigo}` mostra o que foi gravado. Isso vale para a mesma conta: um código da compra de outra pessoa recebe `409`.
+**Repetir o pedido é seguro quando ele leva `codigo`.** Se já existe uma compra com esse código, a resposta é a mesma (`201` e o código) e nada é gravado de novo, mesmo que os lugares ou o nome sejam outros. Vale a primeira compra; `GET /reservas/{codigo}` mostra o que foi gravado. Não há nova cobrança, mesmo com `recusa`, e um código de compra cancelada continua em uso: o pedido repetido não compra de novo. Isso vale para a mesma conta: um código da compra de outra pessoa recebe `409`.
 
 ## `GET /reservas`
 
@@ -172,11 +174,20 @@ Uma lista com os ingressos de quem está conectado, da compra mais nova para a m
   "sala": "Sala Vermelha",
   "horario": "2026-12-31T02:15:00Z",
   "totalCentavos": 4400,
-  "assentos": ["A2", "A3"]
+  "assentos": ["A2", "A3"],
+  "compradoEm": "2026-12-24T18:00:00Z",
+  "pago": {"valorCentavos": 4400, "quando": "2026-12-24T18:00:00Z"},
+  "canceladoEm": null,
+  "estornadoEm": null,
+  "sessaoCancelada": false
 }
 ```
 
-`evento` é o nome que ele tinha na hora da compra. O ingresso continua abrindo se o evento sair de cartaz.
+`pago` é nulo em uma compra sem pagamento registrado. `evento` é o nome que ele tinha na hora da compra. O ingresso continua abrindo se o evento sair de cartaz.
+
+## `POST /reservas/{codigo}/cancelamento`
+
+Sem corpo. Cancela todos os lugares da compra e estorna o pagamento, se houver. Responde `204`; repetir também responde `204`, sem efeito novo. O código de outra pessoa responde `404`, como um que não existe. Depois do horário da sessão, `409`. Cada conta cancela até 10 compras em 24 horas; a 11ª recebe `429` e continua valendo. O ingresso continua abrindo, com `canceladoEm`. Os motivos estão na [decisão 16](decisoes/016-cancelamento-sem-apagar.md).
 
 ## Administração
 
@@ -194,7 +205,7 @@ Todas exigem uma conta de administrador. As mudanças respondem `204`, e as cria
 | `GET` | `/admin/sessoes` | As próximas sessões não canceladas, com o fim e os lugares vendidos |
 | `POST` | `/admin/sessoes` | Cria uma sessão |
 | `PUT` | `/admin/sessoes/{id}/preco` | Muda o preço para as próximas compras: `{"versao": 1, "precoCentavos": 3000}` |
-| `POST` | `/admin/sessoes/{id}/cancelar` | Cancela uma sessão sem venda. Não tem volta |
+| `POST` | `/admin/sessoes/{id}/cancelar` | Cancela uma sessão que ainda não começou. Se tem ingresso válido, só com `?devolver=true`, que cancela todos e estorna. Não tem volta |
 
 `versao` é a que veio no `GET`. Ela cresce a cada mudança, e um pedido com a versão antiga recebe `412`.
 
@@ -250,7 +261,10 @@ Os erros da API seguem o formato *problem details* (`application/problem+json`):
 | `409` | Nome de sala repetido | `Já existe uma sala com este nome` |
 | `409` | A sessão nova se sobrepõe a outra | `A sala já está ocupada nesse horário, contando 15 minutos entre as sessões` |
 | `409` | A duração nova faria sessões se sobreporem | `Com esta duração, uma sessão deste evento terminaria depois do começo da próxima na mesma sala` |
-| `409` | Cancelar uma sessão vendida | `Esta sessão já tem ingresso vendido e não pode ser cancelada` |
+| `409` | Cancelar, sem `devolver=true`, uma sessão vendida | `Esta sessão já tem ingresso vendido. Cancele com devolução` |
+| `402` | Pagamento simulado recusado | `O cartão foi recusado: nada foi cobrado nem vendido. Troque de cartão e tente de novo` |
+| `409` | Cancelar uma compra depois do horário da sessão | `A sessão já começou, e não dá mais para cancelar esta compra` |
+| `429` | A 11ª compra cancelada em 24 horas | `Você já cancelou 10 compras nas últimas 24 horas. Esta compra continua valendo` |
 | `412` | O preço não é mais o que a pessoa viu | `O preço desta sessão mudou. Confira o valor novo antes de comprar` |
 | `412` | Outro administrador mudou antes | `Outra pessoa mudou isto antes de você. Nada foi gravado` |
 | `409` | Pelo menos um dos lugares já foi vendido ou está guardado por outra pessoa, ou o código é da compra de outra pessoa | `Assento já reservado para esta sessão` |

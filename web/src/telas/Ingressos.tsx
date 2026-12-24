@@ -9,11 +9,26 @@ import { Aviso, AvisoDeFalha, Carregando } from '../pecas'
 
 function LinkDoIngresso({ ingresso }: { ingresso: Ingresso }) {
   return (
-    <Link className="guardado" to={`/ingresso/${ingresso.codigo}`}>
+    <Link className={`guardado ${ingresso.canceladoEm ? 'guardado-cancelado' : ''}`} to={`/ingresso/${ingresso.codigo}`}>
       <span className="guardado-quando"><strong>{hora(ingresso.horario)}</strong> {semana(ingresso.horario)}, {data(ingresso.horario)}</span>
-      <span className="guardado-evento">{ingresso.evento}</span>
+      <span className="guardado-evento">
+        {ingresso.evento}
+        {ingresso.canceladoEm && <strong className="guardado-selo">Cancelado</strong>}
+      </span>
       <span className="guardado-lugares">{lista(ingresso.assentos)}</span>
     </Link>
+  )
+}
+
+function Lista({ titulo, ingressos }: { titulo: string; ingressos: Ingresso[] }) {
+  if (ingressos.length === 0) return null
+  return (
+    <section className="grupo">
+      <h2>{titulo}</h2>
+      <ul>
+        {ingressos.map((i) => <li key={i.codigo}><LinkDoIngresso ingresso={i} /></li>)}
+      </ul>
+    </section>
   )
 }
 
@@ -68,6 +83,13 @@ export function TelaIngressos() {
     )
   }
 
+  const agora = Date.now()
+  const vale = (i: Ingresso) => !i.canceladoEm && Date.parse(i.horario) > agora
+  // Os próximos, do que acontece primeiro ao último. Os outros, do mais recente ao mais antigo.
+  const porHorario = [...ingressos].sort((a, b) => Date.parse(a.horario) - Date.parse(b.horario))
+  const proximos = porHorario.filter(vale)
+  const outros = porHorario.filter((i) => !vale(i)).reverse()
+
   function tirar(codigo: string) {
     esquecer(codigo)
     setGuardados(lerGuardados())
@@ -77,9 +99,8 @@ export function TelaIngressos() {
     <div className="gaveta">
       <h1>Meus ingressos</h1>
       {ingressos.length === 0 && <p>Nenhum ingresso nesta conta ainda.</p>}
-      <ul>
-        {ingressos.map((i) => <li key={i.codigo}><LinkDoIngresso ingresso={i} /></li>)}
-      </ul>
+      <Lista titulo="Próximos" ingressos={proximos} />
+      <Lista titulo="Passados e cancelados" ingressos={outros} />
       {antigas.length > 0 && <Antigas codigos={antigas} tirar={tirar} />}
     </div>
   )
