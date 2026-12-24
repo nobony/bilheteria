@@ -1,20 +1,24 @@
--- Programação fictícia. Pode rodar várias vezes: só cria o que ainda não existe.
+-- Programação fictícia. Roda a cada execução do playbook e só acrescenta: não desfaz nada que um administrador mudou.
+-- O que ele tirou também não volta: veja a decisão 13.
 
-insert into sala (nome, tipo) values
-    ('Sala Vermelha', 'cinema'),
-    ('Sala Branca', 'cinema'),
-    ('Palco Principal', 'teatro')
-on conflict (nome) do nothing;
-
+-- Os lugares só entram junto com a sala. Uma sala que já existia não é tocada.
+with nova as (
+    insert into sala (nome, tipo) values
+        ('Sala Vermelha', 'cinema'),
+        ('Sala Branca', 'cinema'),
+        ('Palco Principal', 'teatro')
+    on conflict (nome) do nothing
+    returning id, nome
+)
 insert into assento (sala_id, nome)
-select s.id, f.letra || n.numero
+select nova.id, chr(64 + fileira) || lugar
 from (values ('Sala Vermelha', 8, 14), ('Sala Branca', 6, 10), ('Palco Principal', 8, 16)) as t (sala, fileiras, lugares)
-join sala s on s.nome = t.sala
-cross join lateral (select chr(64 + i) as letra from generate_series(1, t.fileiras) i) f
-cross join lateral generate_series(1, t.lugares) as n (numero)
-order by s.id, f.letra, n.numero
-on conflict (sala_id, nome) do nothing;
+join nova on nova.nome = t.sala
+cross join lateral generate_series(1, t.fileiras) as fileira
+cross join lateral generate_series(1, t.lugares) as lugar
+order by nova.id, fileira, lugar;
 
+-- O nome do cartaz identifica o evento, mesmo que o administrador mude o título.
 insert into evento (nome, tipo, cartaz, duracao_min, classificacao, publicado, credito, sinopse) values
     ('Último Ônibus para Sobradinho', 'cinema', 'onibus', 97, '12', true, 'Direção de Marta Queiroga',
      'Passa da meia-noite na Rodoviária. O motorista jura que é a última viagem, mas ninguém dentro do ônibus parece querer chegar.'),
@@ -30,46 +34,41 @@ insert into evento (nome, tipo, cartaz, duracao_min, classificacao, publicado, c
      'Ele perdeu os óculos cinco minutos antes do número mais alto da carreira. O circo não sabe. O público, sim.')
 on conflict (cartaz) do nothing;
 
-insert into sessao (evento_id, sala_id, horario, preco_centavos)
-select e.id, s.id, (dia.data + g.hora) at time zone 'America/Sao_Paulo', g.preco
-from (values
-    ('onibus', 'Sala Vermelha', time '18:30', 2800),
-    ('onibus', 'Sala Vermelha', time '23:15', 2200),
-    ('seca', 'Sala Vermelha', time '20:45', 2800),
-    ('mergulho', 'Sala Branca', time '17:00', 2200),
-    ('mergulho', 'Sala Branca', time '19:15', 2800),
-    ('seca', 'Sala Branca', time '21:30', 2800)
-) as g (cartaz, sala, hora, preco)
-join evento e on e.cartaz = g.cartaz
-join sala s on s.nome = g.sala
-cross join lateral (
-    select (now() at time zone 'America/Sao_Paulo')::date + i as data from generate_series(0, 29) i
-) dia
-on conflict (sala_id, horario) do nothing;
-
--- Teatro não abre na segunda-feira, e cada peça tem os seus dias.
-insert into sessao (evento_id, sala_id, horario, preco_centavos)
-select e.id, s.id, (dia.data + g.hora) at time zone 'America/Sao_Paulo', g.preco
-from (values
-    ('equilibrista', array[2, 3, 6, 0], time '16:00', 4000),
-    ('cadeira', array[2, 3, 4], time '20:00', 5000),
-    ('inacia', array[5, 6, 0], time '20:00', 6000)
-) as g (cartaz, dias, hora, preco)
-join evento e on e.cartaz = g.cartaz
-join sala s on s.nome = 'Palco Principal'
-cross join lateral (
-    select (now() at time zone 'America/Sao_Paulo')::date + i as data from generate_series(0, 29) i
-) dia
-where extract(dow from dia.data)::int = any (g.dias)
-on conflict (sala_id, horario) do nothing;
-
--- Alguns lugares já ocupados, sempre os mesmos, para o mapa não nascer vazio.
+-- Sessões dos próximos 30 dias. Domingo é 0. Teatro não abre na segunda-feira, e cada peça tem os seus dias.
+-- Evento fora de cartaz e sala arquivada não ganham sessões.
+with nova as (
+    insert into sessao (evento_id, sala_id, horario, preco_centavos)
+    select e.id, s.id, quando.horario, g.preco
+    from (values
+        ('onibus', 'Sala Vermelha', array[0, 1, 2, 3, 4, 5, 6], time '18:30', 2800),
+        ('onibus', 'Sala Vermelha', array[0, 1, 2, 3, 4, 5, 6], time '23:15', 2200),
+        ('seca', 'Sala Vermelha', array[0, 1, 2, 3, 4, 5, 6], time '20:45', 2800),
+        ('mergulho', 'Sala Branca', array[0, 1, 2, 3, 4, 5, 6], time '17:00', 2200),
+        ('mergulho', 'Sala Branca', array[0, 1, 2, 3, 4, 5, 6], time '19:15', 2800),
+        ('seca', 'Sala Branca', array[0, 1, 2, 3, 4, 5, 6], time '21:30', 2800),
+        ('equilibrista', 'Palco Principal', array[2, 3, 6, 0], time '16:00', 4000),
+        ('cadeira', 'Palco Principal', array[2, 3, 4], time '20:00', 5000),
+        ('inacia', 'Palco Principal', array[5, 6, 0], time '20:00', 6000)
+    ) as g (cartaz, sala, dias, hora, preco)
+    join evento e on e.cartaz = g.cartaz and e.publicado
+    join sala s on s.nome = g.sala and not s.arquivada
+    cross join lateral (
+        select (now() at time zone 'America/Sao_Paulo')::date + i as data from generate_series(0, 29) i
+    ) dia
+    cross join lateral (select (dia.data + g.hora) at time zone 'America/Sao_Paulo' as horario) quando
+    where quando.horario > now()
+      and extract(dow from dia.data)::int = any (g.dias)
+      -- Conta também as canceladas: uma sessão que o administrador cancelou não renasce.
+      and not exists (select 1 from sessao outra where outra.sala_id = s.id and outra.horario = quando.horario)
+    order by quando.horario
+    -- Pula a sessão que se sobreporia a uma criada pelo administrador.
+    on conflict do nothing
+    returning id, sala_id, preco_centavos
+)
+-- Alguns lugares já ocupados, para o mapa não nascer vazio. Só nas sessões criadas agora, nunca nas do administrador.
 insert into reserva (sessao_id, assento_id, nome_cliente, preco_centavos)
-select s.id, a.id, 'Público da demonstração', s.preco_centavos
-from sessao s
-join evento e on e.id = s.evento_id and e.cartaz is not null
-join assento a on a.sala_id = s.sala_id
-where s.horario > now()
-  and abs(hashtext(s.id || '/' || a.id)) % 100 < 22
-order by s.id, a.id
-on conflict (sessao_id, assento_id) do nothing;
+select nova.id, a.id, 'Público da demonstração', nova.preco_centavos
+from nova
+join assento a on a.sala_id = nova.sala_id
+where abs(hashtext(nova.id || '/' || a.id)) % 100 < 22
+order by nova.id, a.id;

@@ -1,6 +1,6 @@
 # Bilheteria
 
-Site e API de venda de ingressos para cinema e teatro. A pessoa escolhe a sessão, marca até seis lugares no mapa da sala e recebe um ingresso com código.
+Site e API de venda de ingressos para cinema e teatro. A pessoa escolhe a sessão, marca até seis lugares no mapa da sala, entra na conta, guarda os lugares por 10 minutos, confirma e recebe um ingresso com código. Cada um só vê os próprios ingressos.
 
 Projeto de estudo, em desenvolvimento. A programação é fictícia e não há cobrança.
 
@@ -9,6 +9,10 @@ Projeto de estudo, em desenvolvimento. A programação é fictícia e não há c
 | Escolha dos lugares | Ingresso |
 |---|---|
 | ![Mapa de lugares em curva, com o palco no alto](docs/imagens/lugares.png) | ![Ingresso com canhoto, lugares e código](docs/imagens/ingresso.png) |
+
+O administrador tem a cabine, onde cria eventos, salas e sessões:
+
+![Cabine: cartaz do evento, ficha para preencher e agenda de sessões](docs/imagens/cabine.png)
 
 ## A regra central
 
@@ -29,7 +33,7 @@ Se a rede cair no meio da compra, a tela descobre pelo código se ela foi gravad
 
 ## Tecnologias
 
-- **API:** Java 25, Spring Boot 4.2, Flyway
+- **API:** Java 25, Spring Boot 4.2, Spring Security, Spring Session, Flyway
 - **Banco:** PostgreSQL 18
 - **Telas:** React, TypeScript e Vite
 - **Infraestrutura:** Podman sem root, imagens UBI 10 e Ansible
@@ -66,7 +70,7 @@ ansible-playbook -i ansible/inventory.ini ansible/site.yml -K --ask-vault-pass
 
 O Ansible pede a senha do `sudo` (`-K`), usada só para instalar pacotes, e a senha do cofre. Quando ele terminar, abra <http://localhost:8080>.
 
-O mesmo comando serve para atualizar. Se nada mudou, ele não troca nenhum container; só a programação fictícia ganha os dias que faltam. Se o código mudou, ele reconstrói a imagem, migra o banco e troca só o container da API, que fica alguns segundos fora do ar. Se a migração falhar, ele para antes da troca, e a API anterior continua no ar.
+O mesmo comando serve para atualizar, e [não desfaz o que um administrador mudou](docs/decisoes/013-demonstracao-nao-desfaz.md). Se nada mudou, ele não troca nenhum container; só a programação fictícia ganha os dias que faltam. Se o código mudou, ele reconstrói a imagem, migra o banco e troca só o container da API, que fica alguns segundos fora do ar. Se a migração falhar, ele para antes da troca, e a API anterior continua no ar.
 
 Os valores padrão (nomes, portas, imagem e perfil) estão em `ansible/roles/bilheteria/defaults/main.yml`. Para subir sem a programação fictícia, acrescente `-e bilheteria_perfil=`. Isso não apaga a programação que já foi criada.
 
@@ -75,6 +79,43 @@ A programação fictícia cobre 30 dias e é renovada a cada execução do playb
 **Trocar uma senha do banco:** mude o valor com `ansible-vault edit ansible/group_vars/bilheteria/vault.yml` e rode o playbook. Ele altera a senha dentro do banco e, se for a da API, recria o container dela. Use aspas, uma linha só e nada de `${`; fora disso, o playbook recusa a senha antes de começar.
 
 Não troque a senha do dono na mesma execução que atualiza de uma versão sem `vault_api_senha`. A API antiga entra no banco como dono: se a migração falhar depois da troca, ela continua no ar, mas sem acesso ao banco. Atualize primeiro e troque a senha depois.
+
+### Virar administrador
+
+Toda conta nasce de cliente, e a API não tem permissão para mudar isso. Crie a conta pelo site e promova-a como dono do banco:
+
+```bash
+podman exec -i bilheteria-db psql -U bilheteria -v email='voce@exemplo.com' <<'SQL'
+update usuario set papel = 'administrador' where lower(email) = lower(:'email');
+SQL
+```
+
+A resposta certa é `UPDATE 1`. `UPDATE 0` quer dizer que não há conta com esse e-mail. Vale na hora, sem sair e entrar. Para desfazer, troque `administrador` por `cliente`. O link **Cabine** aparece no topo do site ao recarregar a página.
+
+O e-mail foi escrito por outra pessoa, e o comando roda com todos os poderes. Por isso ele vai em uma variável (`-v` e `:'email'`), que o `psql` trata como texto, e não colado no meio do SQL. Troque só o que está entre as aspas.
+
+### Ver o que os administradores mudaram
+
+Cada mudança feita na cabine deixa uma linha que a API não consegue alterar nem apagar:
+
+```bash
+podman exec bilheteria-db psql -U bilheteria -c "
+  select quando at time zone 'America/Sao_Paulo' as quando, email, acao
+  from registro_admin join usuario on usuario.id = usuario_id order by quando desc limit 20"
+```
+
+### Passar uma compra antiga para uma conta
+
+As compras feitas antes de existir login não têm dono: os lugares continuam ocupados, mas o ingresso não abre pelo site. Os códigos guardados no navegador aparecem em "Meus ingressos". Para ligar uma compra a uma conta:
+
+```bash
+podman exec -i bilheteria-db psql -U bilheteria -v email='voce@exemplo.com' -v codigo='CODIGO-DA-COMPRA' <<'SQL'
+update reserva set usuario_id = usuario.id from usuario
+where lower(usuario.email) = lower(:'email') and codigo = :'codigo' and usuario_id is null;
+SQL
+```
+
+O número depois de `UPDATE` é a quantidade de lugares da compra. `UPDATE 0` quer dizer que a conta não existe, que o código está errado ou que a compra já tem dono.
 
 ### Acrescentar a senha da API ao cofre
 
@@ -118,7 +159,7 @@ npm ci
 npm run dev
 ```
 
-Abra <http://localhost:5173>. O Vite encaminha para a API as chamadas a `/eventos`, `/sessoes` e `/reservas`.
+Abra <http://localhost:5173>. O Vite encaminha para a API as chamadas a `/eventos`, `/sessoes`, `/reservas`, `/conta` e `/admin`.
 
 Este modo usa o mesmo banco do container: as compras feitas aqui aparecem lá.
 
@@ -170,18 +211,24 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 
 **Antes de publicar na internet, seria preciso resolver:**
 
-- **Sem login.** Quem tem o código do ingresso consegue vê-lo.
+- **Sem limite de tentativas.** Um programa pode tentar senhas à vontade, criar contas em massa e sobrecarregar a API: cada login gasta cerca de 55 ms de processador, de propósito. É a etapa 6.
 - **Um cliente pode esgotar a sala.** O limite de seis lugares vale por compra, e nada impede várias compras seguidas.
-- **Sem limite de pedidos por cliente.** Um programa pode sobrecarregar a API.
-- **Uma máquina só, sem HTTPS, e aberta apenas em `127.0.0.1`.**
+- **Dá para segurar lugares sem comprar.** Basta guardar de novo quando o prazo acaba, soltar e guardar outra vez, passar por outra sessão (os três recomeçam os 10 minutos; "Trocar lugares" é soltar e guardar de novo) ou usar várias contas. Com duas abas em sessões diferentes, guardar em uma solta o que a outra tinha. O limite de pedidos vem na etapa 6.
+- **O e-mail não é confirmado.** Dá para criar conta com o endereço de outra pessoa, e o cadastro revela se um e-mail já tem conta.
+- **Não dá para trocar nem recuperar a senha, nem apagar a conta pelo site.** Quem apagar uma conta direto no banco precisa apagar também os acessos dela em `spring_session`; senão, a pessoa continua conectada e recebe erro `500` ao comprar. Senhas comuns também não são recusadas; só o tamanho é conferido.
+- **Uma máquina só, sem HTTPS, e aberta apenas em `127.0.0.1`.** Com HTTPS, a API precisa de `COOKIE_SEGURO=true`, que o playbook ainda não define.
 - **Sem backup do banco.**
 
 **Funcionamento:**
 
 - **Uma versão nova que não sobe derruba o site.** Se a migração falha, a API anterior continua; se a falha é ao iniciar a API nova, não. O playbook troca o container da API sem guardar o anterior. O site fica fora do ar até o erro ser corrigido e o playbook rodar de novo.
 - **Não volta sozinho depois de reiniciar a máquina.** É preciso rodar o playbook de novo.
-- **Sem reserva temporária.** Marcar um lugar no mapa não o segura; ele só é seu depois de confirmar.
-- **Sem pagamento e sem cancelamento.** Confirmar já grava a reserva, com o preço daquele momento.
+- **Marcar no mapa não segura o lugar.** Ele fica guardado depois de "Guardar lugares", por 10 minutos, e só é seu depois de confirmar.
+- **Os lugares guardados contam como ocupados no catálogo também para quem os guardou.** Quem guardou os últimos vê "Esgotado" na página do evento, mas a sessão continua abrindo.
+- **Durante a atualização, a API anterior ignora o que está guardado.** O banco continua impedindo a venda dupla.
+- **Sem pagamento e sem cancelamento.** Confirmar já grava a reserva, com o preço daquele momento. Uma sessão com ingresso vendido também não pode ser cancelada; dá para tirar o evento de cartaz.
+- **O cadastro é simples.** De uma sessão só muda o preço, e de uma sala não muda nada: para corrigir, cancela-se ou arquiva-se e cria-se outra. Não dá para repetir uma sessão em vários dias de uma vez, apagar um rascunho nem enviar a imagem de um cartaz. Se o acesso vence no meio de um formulário da cabine, o que não foi salvo se perde.
+- **Uma API invadida consegue estragar a programação,** mas não os ingressos já vendidos. A lista exata está na [decisão 8](docs/decisoes/008-papel-da-api-e-migracao-separada.md#o-que-uma-api-invadida-ainda-consegue).
 - **OpenShift ainda não foi feito.** É o próximo passo da infraestrutura.
 
 ## Licenças de terceiros

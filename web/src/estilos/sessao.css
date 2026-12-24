@@ -60,10 +60,6 @@
   text-align: center;
 }
 
-.mapa-teatro .fileira-letra {
-  transform: translateY(-46px);
-}
-
 .lugar {
   display: inline-grid;
   place-items: center;
@@ -223,42 +219,34 @@ button.lugar-livre:hover {
   font-stretch: var(--media);
 }
 
-.canhoto label {
-  display: block;
+.canhoto .botao {
+  width: 100%;
+}
+
+/* Quanto tempo os lugares ainda ficam guardados. */
+.relogio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   margin-top: 14px;
+  padding-block: 8px;
+  border-block: 3px solid var(--tinta);
   font-weight: 700;
 }
 
-.canhoto input {
-  width: 100%;
-  min-height: 48px;
-  padding: 0;
-  border: 0;
-  border-bottom: 3px solid var(--tinta);
-  border-radius: 0;
-  background: none;
-  font-size: 1.25rem;
+.relogio strong {
+  color: var(--vermelho);
+  font-size: 2.5rem;
+  font-weight: 900;
+  font-stretch: var(--estreita);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
-.canhoto input:focus-visible {
-  outline: none;
-  border-bottom-color: var(--vermelho);
-  box-shadow: 0 3px 0 var(--vermelho);
-}
-
-.canhoto-mensagem {
-  margin: 14px 0;
-  font-weight: 650;
-}
-
-.canhoto-mensagem:not(:empty) {
-  padding: 12px 14px;
-  background: var(--tinta);
-  color: var(--papel);
-}
-
-.canhoto .botao {
-  width: 100%;
+.canhoto-trocar {
+  display: block;
+  margin: 6px auto 0;
 }
 
 .canhoto-nota {

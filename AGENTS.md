@@ -11,18 +11,25 @@ Site e API de venda de ingressos de cinema e teatro. Projeto de estudo, em portu
 1. **O mesmo assento nunca é vendido duas vezes na mesma sessão.** Quem garante é a restrição única do PostgreSQL, não o Java, a tela ou um cache. Veja a [decisão 1](docs/decisoes/001-unicidade-no-banco.md).
 2. **A compra é inteira ou não existe.** Quem pede três lugares fica com três ou com nenhum.
 3. **Repetir o mesmo pedido não compra de novo.** Veja a [decisão 7](docs/decisoes/007-codigo-gerado-pelo-cliente.md).
-4. **Nenhum segredo no Git, na imagem ou em registros.** `ansible/group_vars/bilheteria/vault.yml` é criptografado e só o dono o altera.
-5. **Quem escreve não aprova o próprio trabalho.** Veja [como foi feito](docs/como-foi-feito.md).
-6. **A documentação só afirma o que foi conferido.** Número medido leva data e diz se pode ser repetido.
-7. **O simples ganha.** O código precisa caber na explicação de quem está começando.
+4. **Cada pessoa só vê as próprias compras.** O código de outra pessoa responde como se não existisse. Veja a [decisão 10](docs/decisoes/010-contas-e-dono-da-compra.md).
+5. **A API não cria nem promove administrador.** Quem impede é a permissão no banco.
+6. **Ingresso vendido não muda.** Nenhuma ação de administrador altera o nome do evento, o horário, a sala, o lugar ou o preço de quem já comprou, e quem garante é o banco. Veja a [decisão 11](docs/decisoes/011-cadastro-sem-apagar.md).
+7. **Nenhum segredo no Git, na imagem ou em registros.** `ansible/group_vars/bilheteria/vault.yml` é criptografado e só o dono o altera.
+8. **Quem escreve não aprova o próprio trabalho.** Veja [como foi feito](docs/como-foi-feito.md).
+9. **A documentação só afirma o que foi conferido.** Número medido leva data e diz se pode ser repetido.
+10. **O simples ganha.** O código precisa caber na explicação de quem está começando.
 
 ## Onde está cada coisa
 
 | Procuro | Está em |
 |---|---|
 | Regras da compra | `ReservaService.java` e `ReservaRepository.java`, em `src/main/java` |
+| Lugares guardados antes da compra | `ReservaTemporariaService.java` e `ReservaTemporariaRepository.java` |
+| Regras do cadastro | `AdministracaoService.java` e a migração `V5__administracao.sql` |
+| Quem pode chamar o quê, login e CSRF | `Seguranca.java` |
 | Tabelas | `src/main/resources/db/migration` |
 | Tela da compra, a mais delicada | `web/src/telas/Sessao.tsx` |
+| Telas do administrador | `web/src/telas/cabine` |
 | Cores, letras e o que evitar no visual | [docs/design-system.md](docs/design-system.md) |
 | Implantação | `ansible/roles/bilheteria` e `Containerfile` |
 | Motivo de uma escolha | [docs/decisoes](docs/decisoes/README.md) |
@@ -43,7 +50,7 @@ As demais pastas estão no mapa do [README](README.md#mapa-das-pastas).
 
 ## Armadilhas já conhecidas
 
-- **Migração aplicada não se edita.** `V1` e `V2` já rodaram em bancos reais, e o Flyway recusa um arquivo alterado. Mudança no banco é sempre um arquivo novo.
+- **Migração aplicada não se edita.** As que já rodaram em bancos reais não mudam mais, e o Flyway recusa um arquivo alterado. Mudança no banco é sempre um arquivo novo.
 - **Rede própria do Podman falha no WSL usado aqui.** Por isso existe o pod: [decisão 4](docs/decisoes/004-pod-em-vez-de-rede.md).
 - **`./mvnw` falha dentro da imagem `ubi10/openjdk-25`,** que não consegue descompactar o Maven baixado. O `Containerfile` usa o `mvn` que já vem na imagem.
 - **Imagem nova ou senha nova não troca o container sozinha.** Quem faz o playbook perceber a diferença é o `image_strict` e a etiqueta `segredo`, na tarefa `Rodar a API`. Sem eles, a versão antiga continua no ar.
@@ -51,7 +58,17 @@ As demais pastas estão no mapa do [README](README.md#mapa-das-pastas).
 - **O fim da saída da migração é o que o playbook mostra quando ela falha.** Uma migração nunca deve escrever uma senha.
 - **Usuários do PostgreSQL são do servidor inteiro.** `bilheteria` e `bilheteria_teste` dividem os mesmos: um teste que troca uma senha troca também a do banco principal.
 - **O banco de testes não é limpo entre os testes.** Eles criam salas com nome sorteado, em `DadosDeTeste`.
-- **Rota de tela nova** precisa entrar também em `PaginasController`.
+- **Rota de tela nova** precisa entrar também em `PaginasController` e na lista pública de `Seguranca`. Rota da API que não está em `Seguranca` exige login. Caminho novo da API entra também no `proxy` de `web/vite.config.ts`.
+- **`demo.sql` roda a cada playbook, em bancos onde um administrador já mexeu.** Ele só acrescenta: veja a [decisão 13](docs/decisoes/013-demonstracao-nao-desfaz.md).
+- **`sessao.duracao_min` é preenchida por gatilho.** Quem cria uma sessão, mesmo em um teste, não escreve nela. Duas sessões de teste na mesma sala precisam estar longe uma da outra.
+- **Linha vencida em `reserva_temporaria` continua na tabela.** Toda consulta a ela precisa de `expira_em > now()`.
+- **Guardar lugares é um comando por lugar, em ordem, parando no primeiro que falhar.** Juntar tudo em um comando traz *deadlock*: [decisão 14](docs/decisoes/014-reserva-temporaria.md).
+- **Toda consulta de sessão à venda precisa de `not cancelada`.**
+- **`/admin` é a API; as telas ficam em `/cabine`.**
+- **O perfil `migracao` não tem servidor web.** Uma peça que depende dele precisa de `@ConditionalOnWebApplication`, ou a migração não inicia. Os testes em Java não pegam isso; o `testar-imagem.sh`, sim.
+- **`UsuarioLogado` fica gravado no banco.** Uma mudança incompatível nela desconecta todo mundo na atualização. Classe nova dentro do login, nossa ou do Spring, precisa entrar em `CLASSES_DO_ACESSO`, em `Seguranca`; `LoginTest` falha se faltar.
+- **Texto digitado por um usuário nunca vai colado em um comando do dono do banco.** Use variável do `psql`, como em [Virar administrador](README.md#virar-administrador). O `psql -c` não troca variáveis: o SQL precisa vir pela entrada padrão.
+- **"Sessão" é a do filme.** Quem está conectado tem um "acesso": veja o [glossário](docs/glossario.md#das-contas).
 
 ## Uma mudança está pronta quando
 

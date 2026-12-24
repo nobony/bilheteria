@@ -2,10 +2,6 @@ package io.github.nobony.bilheteria;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -13,6 +9,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +25,7 @@ import org.springframework.test.context.ActiveProfiles;
 class ReservaConcorrenteTest {
 
     private static final int PEDIDOS = 50;
+    private static final int PESSOAS = 5;
 
     @Autowired
     DadosDeTeste dados;
@@ -35,11 +33,13 @@ class ReservaConcorrenteTest {
     @Value("${local.server.port}")
     int porta;
 
+    List<Navegador> pessoas;
     List<Long> assentos;
     long sessao;
 
     @BeforeEach
     void preparar() {
+        pessoas = Stream.generate(() -> Navegador.conectado(porta)).limit(PESSOAS).toList();
         long sala = dados.novaSala();
         assentos = dados.novosAssentos(sala, 8);
         sessao = dados.novaSessao(sala, "1 day");
@@ -86,25 +86,35 @@ class ReservaConcorrenteTest {
         // Lugares diferentes: a restrição única não ajudaria, quem segura é a fila por código.
         List<String> corpos = assentos.stream().map(assento -> corpo(codigo, List.of(assento))).toList();
 
+        pessoas = pessoas.subList(0, 1);
         assertThat(enviarJuntos(corpos)).containsOnly(201);
         assertThat(lugaresVendidos()).isEqualTo(1);
     }
 
-    /** As threads esperam na largada e são soltas juntas. */
+    @Test
+    void mesmoCodigoDePessoasDiferentesFicaComUmaSo() throws Exception {
+        UUID codigo = UUID.randomUUID();
+        List<String> corpos = assentos.subList(0, PESSOAS).stream()
+                .map(assento -> corpo(codigo, List.of(assento))).toList();
+
+        List<Integer> respostas = enviarJuntos(corpos);
+
+        assertThat(respostas).containsOnly(201, 409).containsOnlyOnce(201);
+        assertThat(lugaresVendidos()).isEqualTo(1);
+    }
+
+    /** As threads esperam na largada e são soltas juntas. Os pedidos são divididos entre as pessoas. */
     private List<Integer> enviarJuntos(List<String> corpos) throws Exception {
         CountDownLatch largada = new CountDownLatch(1);
         List<Integer> respostas = new ArrayList<>();
-        try (var http = HttpClient.newHttpClient();
-                var threads = Executors.newFixedThreadPool(corpos.size())) {
+        try (var threads = Executors.newFixedThreadPool(corpos.size())) {
             List<Future<Integer>> pedidos = new ArrayList<>();
-            for (String corpo : corpos) {
-                HttpRequest pedido = HttpRequest.newBuilder(URI.create("http://localhost:" + porta + "/reservas"))
-                        .header("Content-Type", "application/json")
-                        .POST(HttpRequest.BodyPublishers.ofString(corpo))
-                        .build();
+            for (int i = 0; i < corpos.size(); i++) {
+                Navegador pessoa = pessoas.get(i % pessoas.size());
+                String corpo = corpos.get(i);
                 pedidos.add(threads.submit(() -> {
                     largada.await();
-                    return http.send(pedido, HttpResponse.BodyHandlers.discarding()).statusCode();
+                    return pessoa.enviar("/reservas", corpo).statusCode();
                 }));
             }
             largada.countDown();

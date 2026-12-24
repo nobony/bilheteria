@@ -8,7 +8,7 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    proxy: { '/eventos': api, '/sessoes': api, '/reservas': api },
+    proxy: { '/eventos': api, '/sessoes': api, '/reservas': api, '/reserva-temporaria': api, '/conta': api, '/admin': api },
   },
   // Sem isso o Vite embute arquivos pequenos como "data:", e a CSP 'self' bloquearia.
   build: { assetsInlineLimit: 0 },

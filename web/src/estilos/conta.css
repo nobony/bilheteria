@@ -1,0 +1,105 @@
+/* Entrar e criar conta: um ingresso em três partes, com letreiro, formulário e canhoto */
+.guiche {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 270px;
+  max-width: 1160px;
+  margin: 0 auto;
+  background: var(--papel);
+  color: var(--tinta);
+  mask:
+    radial-gradient(circle 7px at 0 50%, transparent 97%, #000) 0 0 / 51% 24px repeat-y,
+    radial-gradient(circle 7px at 100% 50%, transparent 97%, #000) 100% 0 / 51% 24px repeat-y;
+}
+
+.guiche-letreiro {
+  display: grid;
+  align-content: center;
+  padding: 36px 32px 36px 40px;
+  background: var(--tinta);
+}
+
+.guiche-corpo {
+  padding: 32px;
+}
+
+.guiche-corpo .campo:first-of-type {
+  margin-top: 0;
+}
+
+.guiche-motivo {
+  margin-bottom: 24px;
+  font-weight: 650;
+}
+
+.guiche-mostrar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.guiche-mostrar input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--vermelho);
+}
+
+.guiche .botao {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.guiche-canhoto {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 32px 34px 28px 26px;
+  border-left: 4px dotted var(--tinta);
+}
+
+.guiche-canhoto h2 {
+  font-size: 1.75rem;
+  font-stretch: var(--media);
+}
+
+.guiche-canhoto a {
+  justify-self: start;
+  padding-block: 10px;
+  color: var(--vermelho);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+@media (max-width: 1099px) {
+  .guiche {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .guiche-canhoto {
+    grid-column: 1 / -1;
+    padding: 24px 32px;
+    border-top: 4px dotted var(--tinta);
+    border-left: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .guiche {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guiche-letreiro {
+    padding: 24px 26px;
+  }
+
+  /* No celular, as letras largas empurrariam o formulário para fora da primeira tela. */
+  .guiche-letreiro .lambe {
+    max-width: 200px;
+  }
+
+  .guiche-corpo {
+    padding: 26px;
+  }
+}

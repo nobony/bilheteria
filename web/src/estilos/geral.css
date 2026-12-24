@@ -34,6 +34,11 @@ h1, h2, h3 {
   text-wrap: balance;
 }
 
+/* Nome de evento ou de sala sem espaços quebra, em vez de alargar a página no celular. */
+h1, h2, h3, .sala-dados, .ingresso-sala, .horario span, .guardado-evento {
+  overflow-wrap: anywhere;
+}
+
 ul, ol {
   list-style: none;
 }
@@ -135,9 +140,74 @@ main:focus-visible {
   text-decoration-thickness: 3px;
 }
 
-@media (max-width: 420px) {
-  .topo-marca {
-    font-size: 1.125rem;
+.topo-conta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 14px;
+  min-width: 0;
+  padding-left: clamp(14px, 3vw, 32px);
+  border-left: 4px dotted var(--papel); /* o picote do ingresso */
+}
+
+/* O nome pode ter 80 letras. */
+.topo-nome {
+  max-width: clamp(6rem, 30vw, 11rem);
+  overflow: hidden;
+  font-weight: 800;
+  font-stretch: var(--media);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topo-conta button,
+.topo-entrar {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  font-stretch: var(--media);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.topo-entrar {
+  padding-left: clamp(14px, 3vw, 32px);
+  border-left: 4px dotted var(--papel);
+}
+
+.topo-conta button:hover,
+.topo-entrar:hover {
+  text-decoration-thickness: 3px;
+}
+
+.topo-conta p {
+  flex-basis: 100%;
+  padding-bottom: 8px;
+}
+
+/* No celular, a navegação desce para uma segunda linha quando não cabe. */
+@media (max-width: 640px) {
+  .topo {
+    flex-wrap: wrap;
+    gap: 0 16px;
+    padding-block: 4px;
+  }
+
+  .topo nav {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: space-between;
+    margin: 0;
+  }
+
+  .topo-conta,
+  .topo-entrar {
+    margin-left: auto;
   }
 }
 
@@ -184,6 +254,51 @@ main:focus-visible {
   font-weight: 700;
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* Campo de formulário: uma linha de preencher */
+.campo {
+  margin-top: 14px;
+}
+
+.campo label {
+  display: block;
+  font-weight: 700;
+}
+
+.campo input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid var(--tinta);
+  border-radius: 0;
+  background: none;
+  font-size: 1.25rem;
+}
+
+.campo input:focus-visible {
+  outline: none;
+  border-bottom-color: var(--vermelho);
+  box-shadow: 0 3px 0 var(--vermelho);
+}
+
+.campo p {
+  margin-top: 6px;
+  color: var(--cinza-texto);
+  font-size: 0.9375rem;
+}
+
+/* Aviso dentro de um formulário */
+.mensagem {
+  margin: 14px 0;
+  font-weight: 650;
+}
+
+.mensagem:not(:empty) {
+  padding: 12px 14px;
+  background: var(--tinta);
+  color: var(--papel);
 }
 
 /* Classificação indicativa */

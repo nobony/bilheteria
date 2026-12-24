@@ -1,4 +1,5 @@
-// Os códigos dos ingressos ficam só neste navegador: a API não tem cadastro de usuário.
+// Antes de existir conta, os códigos dos ingressos ficavam guardados neste navegador.
+// Hoje a lista vem da bilheteria. Isto só lê o que sobrou daquela época.
 const chave = 'bilheteria.ingressos'
 
 export function lerGuardados(): string[] {
@@ -10,15 +11,10 @@ export function lerGuardados(): string[] {
   }
 }
 
-function gravar(codigos: string[]) {
+export function esquecer(codigo: string) {
   try {
-    localStorage.setItem(chave, JSON.stringify(codigos))
+    localStorage.setItem(chave, JSON.stringify(lerGuardados().filter((c) => c !== codigo)))
   } catch {
-    // Navegador sem armazenamento (modo privado, por exemplo): a compra vale do mesmo jeito.
+    // Navegador sem armazenamento: não havia nada guardado.
   }
 }
-
-export const guardar = (codigo: string) =>
-  gravar([codigo, ...lerGuardados().filter((c) => c !== codigo)])
-
-export const esquecer = (codigo: string) => gravar(lerGuardados().filter((c) => c !== codigo))

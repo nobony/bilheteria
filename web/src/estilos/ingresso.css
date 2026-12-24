@@ -142,8 +142,11 @@
 }
 
 .gaveta > p {
-  max-width: 62ch;
-  margin: 16px 0 32px;
+  margin-top: 16px;
+}
+
+.gaveta > ul {
+  margin-top: 32px;
 }
 
 .gaveta li + li {
@@ -195,7 +198,22 @@ a.guardado:focus-visible {
   font-stretch: var(--estreita);
 }
 
-.guardado-erro {
+.antigas {
+  margin-top: 56px;
+}
+
+.antigas h2 {
+  font-size: 2rem;
+  font-stretch: var(--media);
+}
+
+.antigas > p {
+  max-width: 62ch;
+  margin: 12px 0 24px;
+}
+
+.guardado-antigo {
+  grid-template-columns: 1fr auto;
   background: var(--cinza);
   color: var(--tinta);
 }
@@ -248,7 +266,8 @@ a.guardado:focus-visible {
     font-size: 5rem;
   }
 
-  .guardado {
+  .guardado,
+  .guardado-antigo {
     grid-template-columns: 1fr;
     padding-block: 20px;
   }

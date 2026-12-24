@@ -1,0 +1,547 @@
+/* A cabine do bilheteiro: folha de borderô, carimbos e a parede onde o cartaz é montado */
+.cabine {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.cabine-abas {
+  display: flex;
+  gap: 4px;
+  padding: 14px var(--margem) 0;
+  background: var(--tinta);
+  color: var(--papel);
+}
+
+/* Cada aba é um canhoto. A que está aberta emenda na folha. */
+.cabine-abas a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 18px;
+  font-weight: 800;
+  font-stretch: var(--media);
+  text-decoration: none;
+}
+
+.cabine-abas a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+}
+
+.cabine-abas a[aria-current] {
+  background: var(--papel);
+  color: var(--tinta);
+}
+
+.cabine-abas a:focus-visible {
+  outline-color: var(--vermelho);
+  outline-offset: -5px;
+  box-shadow: none;
+}
+
+.mensagem.cabine-aviso {
+  margin: 0;
+  padding-inline: var(--margem);
+}
+
+.cabine-folha {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 32px var(--margem) 56px;
+}
+
+.cabine-folha h1,
+.oficina-ficha h1 {
+  font-size: clamp(2.25rem, 4vw, 3.5rem);
+  font-weight: 900;
+  font-stretch: var(--estreita);
+  overflow-wrap: anywhere;
+}
+
+.cabine-folha h2,
+.planta h2 {
+  margin-top: 32px;
+  font-size: 1.5rem;
+  font-stretch: var(--larga);
+}
+
+.cabine-nota {
+  max-width: 62ch;
+  margin-top: 10px;
+  color: var(--cinza-texto);
+  font-size: 0.9375rem;
+}
+
+/* Botão das linhas, com contorno de carimbo */
+.carimbo {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 3px solid var(--vermelho);
+  background: var(--vermelho);
+  color: var(--papel);
+  font-weight: 800;
+  font-stretch: var(--media);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.carimbo-tirar {
+  background: var(--papel);
+  color: var(--vermelho);
+}
+
+.carimbo:hover {
+  border-color: var(--tinta);
+  background: var(--tinta);
+  color: var(--papel);
+}
+
+.carimbo:disabled {
+  border-color: var(--cinza-texto);
+  background: var(--papel);
+  color: var(--cinza-texto);
+  cursor: progress;
+}
+
+/* Borderô: uma linha por evento ou sala */
+.bordero {
+  margin-top: 14px;
+  border-top: 6px solid var(--tinta);
+}
+
+.bordero-linha {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 5fr) minmax(0, 4fr) 150px;
+  gap: 4px 20px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 2px solid var(--tinta);
+}
+
+.bordero-sala {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) 150px;
+}
+
+.bordero-linha .cartaz {
+  outline: 1px solid var(--tinta);
+}
+
+.bordero-nome a,
+.bordero-nome strong {
+  display: inline-block;
+  padding-block: 6px;
+  font-size: 1.375rem;
+  font-weight: 850;
+  font-stretch: var(--media);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.bordero-nome span,
+.bordero-numeros span {
+  display: block;
+  color: var(--cinza-texto);
+  font-size: 0.9375rem;
+}
+
+.bordero-numeros strong {
+  display: inline-block;
+  font-size: 1.375rem;
+  font-weight: 850;
+  font-stretch: var(--estreita);
+}
+
+.bordero-numeros strong::first-letter {
+  text-transform: uppercase;
+}
+
+.bordero-falha {
+  grid-column: 1 / -1;
+}
+
+/* Campos: os mesmos do guichê, com erro, lista e texto longo */
+.campo .campo-erro,
+.campo-erro {
+  margin-top: 6px;
+  color: var(--vermelho);
+  font-weight: 700;
+}
+
+.campo [aria-invalid='true'],
+.agenda-acao [aria-invalid='true'] {
+  border-bottom-color: var(--vermelho);
+}
+
+.campo select,
+.campo textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid var(--tinta);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1.25rem;
+}
+
+.campo textarea {
+  display: block;
+  padding-block: 8px;
+  font-size: 1.0625rem;
+  resize: vertical;
+}
+
+.campo select:focus-visible,
+.campo textarea:focus-visible {
+  outline: none;
+  border-bottom-color: var(--vermelho);
+  box-shadow: 0 3px 0 var(--vermelho);
+}
+
+.opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.opcoes legend {
+  padding: 0 0 6px;
+  font-weight: 700;
+}
+
+.opcoes label {
+  position: relative;
+}
+
+/* O rádio cobre o rótulo inteiro, invisível: o clique, o foco e as setas continuam sendo dele. */
+.opcoes input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.opcoes label > span {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  min-height: 48px;
+  margin-right: -3px;
+  padding: 0 14px;
+  border: 3px solid var(--tinta);
+  font-weight: 700;
+  font-stretch: var(--media);
+}
+
+.opcoes label > span:has(.classificacao) {
+  padding: 4px;
+}
+
+.opcoes input:checked + span {
+  background: var(--tinta);
+  color: var(--papel);
+}
+
+.opcoes input:focus-visible + span {
+  position: relative;
+  outline: 3px solid var(--vermelho);
+  outline-offset: 2px;
+}
+
+/* Oficina: o cartaz na parede e a ficha ao lado */
+.oficina {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+}
+
+.oficina-parede {
+  padding: 32px var(--margem);
+  background: var(--vermelho);
+}
+
+.oficina-parede .cartaz {
+  position: sticky;
+  top: 24px;
+  width: min(100%, 420px, calc((100vh - 48px) * 0.75));
+  margin: 0 auto;
+  border: 10px solid var(--papel);
+}
+
+.oficina-ficha {
+  max-width: 860px;
+  padding: 32px var(--margem) 40px;
+}
+
+.situacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 14px;
+}
+
+.ficha-dupla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+}
+
+.ficha-dupla .campo {
+  margin-top: 18px;
+}
+
+.ficha-fim {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 18px;
+  font-weight: 700;
+}
+
+/* Sessões do evento */
+.sessoes-do-evento {
+  display: grid;
+  grid-template-columns: minmax(280px, 4fr) minmax(0, 7fr);
+  gap: 32px clamp(24px, 4vw, 56px);
+  align-items: start;
+  margin-top: 14px;
+}
+
+.nova-sessao {
+  position: sticky;
+  top: 16px;
+  padding: 20px 22px 18px;
+  border: 3px solid var(--tinta);
+}
+
+.nova-sessao h3 {
+  font-size: 1.375rem;
+  font-stretch: var(--media);
+}
+
+.nova-sessao-campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 20px;
+}
+
+/* Menor que nos outros formulários: a data inteira precisa caber em meia coluna no celular. */
+.nova-sessao :is(input, select) {
+  font-size: 1.0625rem;
+}
+
+.ocupacao {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 3px dashed var(--tinta);
+  font-size: 0.9375rem;
+}
+
+.ocupacao h4 {
+  margin: 0 0 4px;
+  font-weight: 800;
+}
+
+.agenda {
+  border-top: 6px solid var(--tinta);
+}
+
+.agenda > li {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  border-bottom: 2px solid var(--tinta);
+}
+
+.agenda h3 {
+  padding-top: 14px;
+  font-size: 1.25rem;
+  font-stretch: var(--media);
+}
+
+.agenda h3::first-letter {
+  text-transform: uppercase;
+}
+
+.agenda small {
+  display: block;
+  color: var(--cinza-texto);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.agenda-linha {
+  display: grid;
+  grid-template-columns: 4rem 6rem minmax(0, 1fr) minmax(0, 1fr) 11rem;
+  gap: 0 12px;
+  align-items: center;
+  min-height: 52px;
+}
+
+.agenda-linha + .agenda-linha {
+  border-top: 1px solid var(--cinza);
+}
+
+.agenda-linha > strong {
+  font-size: 1.5rem;
+  font-weight: 850;
+  font-stretch: var(--estreita);
+}
+
+.agenda-fim,
+.agenda-vendidos {
+  color: var(--cinza-texto);
+  font-size: 0.9375rem;
+}
+
+.agenda-botoes {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.agenda-acao {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 0 14px;
+}
+
+.agenda-acao p {
+  font-weight: 650;
+}
+
+.agenda-acao input {
+  width: 7rem;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid var(--tinta);
+  border-radius: 0;
+  background: none;
+  font-size: 1.25rem;
+}
+
+.agenda-linha > .campo-erro {
+  grid-column: 1 / -1;
+  padding-bottom: 12px;
+}
+
+/* Planta da sala: a ficha e o mapa que ela vai gerar */
+.planta {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  border-top: 6px solid var(--tinta);
+}
+
+.planta-ficha {
+  padding: 0 32px 40px var(--margem);
+}
+
+.planta-mapa {
+  min-width: 0;
+  padding: 24px 0;
+  background: var(--tinta);
+  color: var(--papel);
+}
+
+@media (max-width: 1099px) {
+  .sessoes-do-evento,
+  .planta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nova-sessao {
+    position: static;
+  }
+
+  .planta-ficha {
+    padding-right: var(--margem);
+  }
+}
+
+@media (max-width: 760px) {
+  .cabine-abas a {
+    padding: 0 10px;
+  }
+
+  .oficina,
+  .ficha-dupla {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* O cartaz fica pequeno para a ficha aparecer na primeira tela. */
+  .oficina-parede {
+    padding: 16px;
+  }
+
+  .oficina-parede .cartaz {
+    position: static;
+    width: 150px;
+    border-width: 6px;
+  }
+
+  .oficina-ficha {
+    padding-top: 24px;
+  }
+
+  .bordero-linha {
+    grid-template-columns: 54px minmax(0, 1fr);
+  }
+
+  .bordero-sala {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bordero-linha:not(.bordero-sala) > :is(.bordero-numeros, .carimbo, .bordero-falha) {
+    grid-column: 2;
+  }
+
+  .bordero-linha .carimbo {
+    justify-self: start;
+    margin-block: 4px;
+  }
+
+  .agenda > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .agenda small {
+    display: inline;
+  }
+
+  .agenda-linha {
+    grid-template-columns: 4rem minmax(0, 1fr) auto;
+    padding-block: 8px;
+  }
+
+  .agenda-sala {
+    grid-column: 1 / 3;
+    grid-row: 2;
+  }
+
+  .agenda-vendidos {
+    grid-column: 3;
+    grid-row: 2;
+    text-align: right;
+  }
+
+  .agenda-botoes {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
