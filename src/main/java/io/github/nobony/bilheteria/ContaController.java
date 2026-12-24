@@ -40,7 +40,8 @@ class ContaController {
         }
     }
 
-    record Conta(String email, String nome) {}
+    /** "administrador" só serve para a tela mostrar o link da cabine. Quem protege /admin é Seguranca. */
+    record Conta(String email, String nome, boolean administrador) {}
 
     private final UsuarioRepository usuarios;
     private final PasswordEncoder senhas;
@@ -64,7 +65,7 @@ class ContaController {
         } catch (DuplicateKeyException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe uma conta com este e-mail");
         }
-        return new Conta(pedido.email(), nome);
+        return new Conta(pedido.email(), nome, false);
     }
 
     /** 204 quer dizer que ninguém está conectado. Não é um erro: a tela pergunta isso a todo visitante. */
@@ -73,6 +74,7 @@ class ContaController {
         if (usuario == null) {
             return ResponseEntity.noContent().build();
         }
-        return ResponseEntity.ok(new Conta(usuario.getUsername(), usuario.nome()));
+        return ResponseEntity.ok(new Conta(usuario.getUsername(), usuario.nome(),
+                usuarios.ehAdministrador(usuario.id())));
     }
 }

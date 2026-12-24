@@ -14,12 +14,12 @@ Endereço local: `http://localhost:8080`. Os corpos são JSON, os horários est�
 | `POST` | `/reservas` | login, CSRF | Compra de 1 a 6 lugares |
 | `GET` | `/reservas` | login | Lista os ingressos de quem está conectado |
 | `GET` | `/reservas/{codigo}` | login | Mostra um ingresso de quem está conectado |
-| | `/admin/**` | administrador | Ainda não há rotas aqui |
+| | `/admin/**` | administrador, CSRF | [Cadastro](#administração) |
 | `GET` | `/actuator/health` | | Informa se a aplicação está no ar |
 
 As respostas da API levam `Cache-Control: no-store`: o navegador não guarda cópia dos ingressos, que têm o nome de quem comprou.
 
-`/`, `/evento/{id}`, `/sessao/{id}`, `/ingresso/{codigo}`, `/ingressos`, `/entrar` e `/criar-conta` não são da API: devolvem as telas. Qualquer outro endereço exige login, mesmo que não exista.
+`/`, `/evento/{id}`, `/sessao/{id}`, `/ingresso/{codigo}`, `/ingressos`, `/entrar`, `/criar-conta` e `/cabine` com o que vem depois dela não são da API: devolvem as telas. Qualquer outro endereço exige login, mesmo que não exista.
 
 ## Conta e login
 
@@ -45,7 +45,7 @@ curl -s -c cookies -b cookies http://localhost:8080/conta   # recebe o XSRF-TOKE
 
 - `POST /conta` responde `201` com e-mail e nome. Criar a conta não conecta: entre em seguida.
 - `POST /conta/entrar` recebe um formulário, e não JSON. Responde `204`, ou `401` com o mesmo texto para senha errada e para conta que não existe.
-- `GET /conta` responde `200` com e-mail e nome, ou `204` se ninguém está conectado.
+- `GET /conta` responde `200` com e-mail, nome e `administrador`, ou `204` se ninguém está conectado.
 - `POST /conta/sair` responde `204`.
 - O acesso vence depois de 30 minutos sem uso.
 
@@ -58,6 +58,8 @@ curl -s -c cookies -b cookies http://localhost:8080/conta   # recebe o XSRF-TOKE
     "nome": "Último Ônibus para Sobradinho",
     "tipo": "cinema",
     "cartaz": "onibus",
+    "cartazCor": "branco",
+    "cartazComposicao": "pilha",
     "sinopse": "Passa da meia-noite na Rodoviária. O motorista jura que é a última viagem, mas ninguém dentro do ônibus parece querer chegar.",
     "credito": "Direção de Marta Queiroga",
     "duracaoMin": 97,
@@ -66,7 +68,7 @@ curl -s -c cookies -b cookies http://localhost:8080/conta   # recebe o XSRF-TOKE
 ]
 ```
 
-`tipo` é `cinema` ou `teatro`. `cartaz` é o nome do desenho que a tela usa.
+`tipo` é `cinema` ou `teatro`. `cartaz` é o nome do desenho que a tela usa; nulo, vale o cartaz tipográfico, com `cartazCor` (`branco`, `vermelho` ou `preto`) e `cartazComposicao` (`pilha`, `disco` ou `queda`).
 
 ## `GET /sessoes`
 
@@ -84,7 +86,7 @@ curl -s -c cookies -b cookies http://localhost:8080/conta   # recebe o XSRF-TOKE
 ]
 ```
 
-Em ordem de horário. Sessões que já começaram não aparecem.
+Em ordem de horário. Sessões que já começaram ou foram canceladas não aparecem.
 
 ## `GET /sessoes/{sessaoId}/assentos`
 
@@ -95,7 +97,7 @@ Em ordem de horário. Sessões que já começaram não aparecem.
 ]
 ```
 
-Uma sessão que não existe, ou de um evento não publicado, devolve `404`. Uma sessão que já começou ainda mostra o mapa, mas não vende.
+Uma sessão que não existe, cancelada ou de um evento não publicado devolve `404`. Uma sessão que já começou ainda mostra o mapa, mas não vende.
 
 ## `POST /reservas`
 
@@ -111,6 +113,7 @@ curl -i -b cookies http://localhost:8080/reservas \
 | `sessaoId` | obrigatório |
 | `assentoIds` | de 1 a 6 lugares; repetidos contam uma vez |
 | `nomeCliente` | obrigatório, até 80 caracteres, com ao menos uma letra e sem caracteres invisíveis (de controle ou de formatação) |
+| `precoCentavos` | opcional: o preço de um lugar que a pessoa viu. Se já é outro, a resposta é `412` e nada é gravado |
 
 O corpo pode ter até 16 KB.
 
@@ -135,6 +138,8 @@ Uma lista com os ingressos de quem está conectado, da compra mais nova para a m
   "evento": "Último Ônibus para Sobradinho",
   "tipo": "cinema",
   "cartaz": "onibus",
+  "cartazCor": "branco",
+  "cartazComposicao": "pilha",
   "classificacao": "12",
   "sala": "Sala Vermelha",
   "horario": "2026-12-31T02:15:00Z",
@@ -142,6 +147,51 @@ Uma lista com os ingressos de quem está conectado, da compra mais nova para a m
   "assentos": ["A2", "A3"]
 }
 ```
+
+`evento` é o nome que ele tinha na hora da compra. O ingresso continua abrindo se o evento sair de cartaz.
+
+## Administração
+
+Todas exigem uma conta de administrador. As mudanças respondem `204`, e as criações, `201` com o `id`.
+
+| Método | Rota | O que faz |
+|---|---|---|
+| `GET` | `/admin/eventos` | Todos os eventos, também os fora de cartaz, com `publicado` e `versao` |
+| `POST` | `/admin/eventos` | Cria um evento, fora de cartaz |
+| `PUT` | `/admin/eventos/{id}` | Muda os dados: `{"versao": 1, "dados": {...}}` |
+| `PUT` | `/admin/eventos/{id}/publicado` | Publica ou tira de cartaz: `{"versao": 1, "publicado": true}` |
+| `GET` | `/admin/salas` | As salas, com fileiras, lugares e sessões marcadas |
+| `POST` | `/admin/salas` | Cria a sala e os lugares |
+| `PUT` | `/admin/salas/{id}/arquivada` | Arquiva ou reabre: `{"arquivada": true}` |
+| `GET` | `/admin/sessoes` | As próximas sessões não canceladas, com o fim e os lugares vendidos |
+| `POST` | `/admin/sessoes` | Cria uma sessão |
+| `PUT` | `/admin/sessoes/{id}/preco` | Muda o preço para as próximas compras: `{"versao": 1, "precoCentavos": 3000}` |
+| `POST` | `/admin/sessoes/{id}/cancelar` | Cancela uma sessão sem venda. Não tem volta |
+
+`versao` é a que veio no `GET`. Ela cresce a cada mudança, e um pedido com a versão antiga recebe `412`.
+
+```json
+{"nome": "Noites de Circo", "tipo": "teatro", "sinopse": "", "credito": "Companhia do Porão", "duracaoMin": 75,
+ "classificacao": "L", "cartazCor": "preto", "cartazComposicao": "disco"}
+```
+
+```json
+{"nome": "Porão", "tipo": "teatro", "fileiras": 5, "lugaresPorFileira": 9}
+```
+
+```json
+{"eventoId": 7, "salaId": 4, "horarioDeBrasilia": "2026-12-30T20:00", "precoCentavos": 4550}
+```
+
+| Campo | Regra |
+|---|---|
+| `nome` do evento e da sala | até 80 e 40 caracteres, com uma letra ou número e sem caracteres invisíveis |
+| `sinopse`, `credito` | até 500 e 80 caracteres, em uma linha só. Podem ser vazios, mas não faltar |
+| `duracaoMin` | de 1 a 600 |
+| `classificacao` | `L`, `10`, `12`, `14`, `16` ou `18` |
+| `fileiras`, `lugaresPorFileira` | de 1 a 20. Os lugares recebem os nomes `A1`, `A2`, `B1`... |
+| `horarioDeBrasilia` | a hora do relógio em Brasília, sem fuso, no futuro e em até um ano. Com `Z` ou `-03:00` no fim, é recusado |
+| `precoCentavos` | inteiro, de 0 a 100000 (R$ 1.000,00) |
 
 ## Erros
 
@@ -161,11 +211,20 @@ Os erros da API seguem o formato *problem details* (`application/problem+json`):
 | `401` | Falta entrar, ou o acesso venceu | `Entre na sua conta para continuar` |
 | `401` | No login: senha errada ou conta inexistente | `E-mail ou senha não conferem` |
 | `403` | Falta o código anti-CSRF, ou a rota é só de administrador | `Pedido não permitido` |
-| `404` | Na compra: sessão inexistente, já iniciada ou de evento não publicado, ou lugar de outra sala | `Sessão encerrada ou assento não encontrado` |
-| `404` | No mapa: sessão inexistente ou de evento não publicado | `Sessão não encontrada` |
+| `404` | Na compra: sessão inexistente, cancelada, já iniciada ou de evento não publicado, ou lugar de outra sala | `Sessão encerrada ou assento não encontrado` |
+| `404` | No mapa: sessão inexistente, cancelada ou de evento não publicado | `Sessão não encontrada` |
 | `404` | Código de ingresso desconhecido, de outra pessoa ou de antes das contas | `Ingresso não encontrado` |
 | `406` | O cliente não aceita JSON (`Accept`) | `Acceptable representations: [application/json].` |
 | `409` | No cadastro: o e-mail já tem conta | `Já existe uma conta com este e-mail` |
+| `404` | Na administração: o que se quer mudar não existe, já passou ou foi cancelado | `Não encontrado` |
+| `404` | Na sessão nova: o evento não existe, ou a sala não existe ou está arquivada | `Evento não encontrado, ou sala arquivada` |
+| `400` | Sessão nova no passado ou daqui a mais de um ano | `A sessão precisa começar no futuro e em até um ano` |
+| `409` | Nome de sala repetido | `Já existe uma sala com este nome` |
+| `409` | A sessão nova se sobrepõe a outra | `A sala já está ocupada nesse horário, contando 15 minutos entre as sessões` |
+| `409` | A duração nova faria sessões se sobreporem | `Com esta duração, uma sessão deste evento terminaria depois do começo da próxima na mesma sala` |
+| `409` | Cancelar uma sessão vendida | `Esta sessão já tem ingresso vendido e não pode ser cancelada` |
+| `412` | O preço não é mais o que a pessoa viu | `O preço desta sessão mudou. Confira o valor novo antes de comprar` |
+| `412` | Outro administrador mudou antes | `Outra pessoa mudou isto antes de você. Nada foi gravado` |
 | `409` | Pelo menos um dos lugares já foi vendido, ou o código é da compra de outra pessoa | `Assento já reservado para esta sessão` |
 | `413` | Corpo acima de 16 KB | `Pedido grande demais` |
 | `415` | O corpo não é JSON | `Content-Type '...' is not supported.` |

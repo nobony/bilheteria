@@ -21,6 +21,7 @@ const VENCEU_NA_DUVIDA =
 const RECUSADO: Record<number, string> = {
   400: 'A bilheteria não aceitou o pedido. Confira se o nome não tem símbolos estranhos.',
   409: 'Alguém reservou um desses lugares antes de você. Confira o mapa e tente de novo.',
+  412: 'O preço desta sessão acabou de mudar, e nada foi reservado. Confira o valor novo antes de confirmar.',
 }
 
 /** Quando outra pessoa entra, a key muda e a tela começa de novo, com o que o rascunho permite a ela. */
@@ -90,7 +91,11 @@ function Compra({ id, email }: { id: string; email?: string }) {
     let mapa: Assento[] | undefined
     try {
       // O mapa vem antes: se foi a própria compra que ocupou os lugares, a consulta seguinte já a encontra.
-      mapa = await buscarAssentos(id)
+      // 404 quer dizer que a sessão saiu de cartaz. O mapa vazio mostra isso, mas só depois de procurar a compra.
+      mapa = await buscarAssentos(id).catch((erro: ErroApi) => {
+        if (erro.status === 404) return []
+        throw erro
+      })
       const codigo = emDuvidaRef.current
       const comprado = codigo && (await compraExiste(codigo))
       // Durante um envio o mapa não muda: os lugares podem aparecer ocupados pela própria compra.
@@ -124,8 +129,14 @@ function Compra({ id, email }: { id: string; email?: string }) {
 
   if (catalogo && (!sessao || !evento || assentos?.length === 0)) {
     return (
-      <Aviso titulo="Esta sessão já começou">
-        <p>Ela não está mais à venda, ou o endereço está errado.</p>
+      <Aviso titulo="Esta sessão não está à venda">
+        <p>Ela já começou, saiu de cartaz ou o endereço está errado. Quem já tem ingresso continua com ele.</p>
+        {emDuvidaRef.current && (
+          <p role="alert">
+            Você tentou reservar lugares aqui e a resposta não chegou. Veja em <Link to="/ingressos">Meus ingressos</Link> se
+            a compra foi concluída.
+          </p>
+        )}
         <Link className="botao" to="/">Ver o que está em cartaz</Link>
       </Aviso>
     )
@@ -152,7 +163,7 @@ function Compra({ id, email }: { id: string; email?: string }) {
     navegar('/entrar', { state: { volta: `/sessao/${id}`, motivo } satisfies IdaAoLogin })
   }
 
-  async function comprar(e: FormEvent) {
+  async function comprar(e: FormEvent, precoCentavos: number) {
     e.preventDefault()
     // O ref muda na hora; o estado só na próxima renderização, tarde demais para um clique duplo.
     if (enviandoRef.current) return
@@ -168,7 +179,7 @@ function Compra({ id, email }: { id: string; email?: string }) {
     setEnviando(true)
     setMensagem('')
     try {
-      await reservar(codigo, Number(id), escolhidos.map((a) => a.id), nome.trim())
+      await reservar(codigo, Number(id), escolhidos.map((a) => a.id), nome.trim(), precoCentavos)
       return irAoIngresso(codigo)
     } catch (erro) {
       enviandoRef.current = false
@@ -187,6 +198,7 @@ function Compra({ id, email }: { id: string; email?: string }) {
         return irEntrar('venceu')
       }
       setMensagem(RECUSADO[status] ?? `${message}.`)
+      if (status === 412) carregar() // busca o preço novo
     } else {
       setMensagem(NAO_SABEMOS)
     }
@@ -212,7 +224,7 @@ function Compra({ id, email }: { id: string; email?: string }) {
         </p>
       </section>
 
-      <form className="canhoto" id="canhoto" onSubmit={comprar} noValidate>
+      <form className="canhoto" id="canhoto" onSubmit={(e) => comprar(e, sessao.precoCentavos)} noValidate>
         <h2>Seu ingresso</h2>
         <p className="canhoto-lugares" aria-live="polite">
           {escolhidos.length > 0

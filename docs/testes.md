@@ -7,12 +7,15 @@ Roda com `./mvnw test` e na CI, a cada push na `main` e em cada pull request.
 | Teste | O que garante |
 |---|---|
 | `ReservaConcorrenteTest` | Com cinco pessoas conectadas. 50 pedidos juntos para o mesmo lugar: um `201` e 49 `409`. 50 compras de 3 lugares disputando 8: só `201` ou `409`, nenhuma pela metade, nenhum lugar repetido. Não prova a proteção contra *deadlock*: [ele passa mesmo sem a ordenação](etapas/00-base.md#o-que-não-deu-certo). Pedidos juntos com o mesmo código: uma compra só, da mesma pessoa ou de pessoas diferentes |
+| `AdministracaoTest` | O cadastro pela API. Pergunta ao Spring quais são as rotas de `/admin` e confere que todas barram visitante e cliente. Dados fora da regra, horário com fuso ou no passado, preço quebrado. Depois de toda mudança permitida, o ingresso vendido continua igual. Limites exatos da sobreposição, duração que muda, versão antiga recusada e registro de quem mudou |
+| `AdministracaoConcorrenteTest` | Doze sessões sobrepostas criadas juntas: fica uma. Vinte vezes, vender e cancelar juntos: nunca os dois. Vender e tirar de cartaz juntos: o que foi vendido vale, e depois ninguém compra |
+| `MigracaoDeBancoAntigoTest` | A `V5` em um banco com evento só com nome e sessões já sobrepostas. Cria e apaga o banco `bilheteria_teste_migracao` |
 | `CompraTest` | As regras da compra: tudo ou nada, preço do dia, sessão que já começou, lugar de outra sala, evento não publicado, pedido repetido, código de outra pessoa e compra de antes das contas |
-| `ContratoHttpTest` | As respostas da API a pedidos fora da regra: sete lugares, nome vazio ou com caractere invisível, sessão inexistente, `Accept` errado e corpo grande. Comprar e ver ingressos sem login, ingresso de outra pessoa igual a inexistente, rotas públicas, rota esquecida que nasce fechada e cabeçalhos de segurança. Falha do banco nos filtros: vira `503`, sem pedaço da resposta anterior, e o filtro que cuida disso vem antes do que lê o acesso |
+| `ContratoHttpTest` | As respostas da API a pedidos fora da regra: sete lugares, nome vazio ou com caractere invisível, sessão inexistente, `Accept` errado e corpo grande. Preço que mudou depois de visto. Comprar e ver ingressos sem login, ingresso de outra pessoa igual a inexistente, rotas públicas, rota esquecida que nasce fechada e cabeçalhos de segurança. Falha do banco nos filtros: vira `503`, sem pedaço da resposta anterior, e o filtro que cuida disso vem antes do que lê o acesso |
 | `LoginTest` | Com servidor, cookies e banco de verdade: cadastro, login certo e errado, logout que também derruba o cookie copiado, código que muda a cada login, e-mail repetido (com maiúsculas e simultâneo), senha fora da regra e fora dos logs, CSRF ausente, acesso vencido, cookie inventado, objeto Java estranho ou de outro tipo no lugar do acesso, o limite do acesso forjado por uma API invadida, visitante que não ocupa o banco e `/admin` só para administrador |
 | `LoginEmSituacaoRaraTest` | `COOKIE_SEGURO` marca os dois cookies, e o login com o banco fora do ar responde `503`, e não "senha errada" |
-| `PermissoesDaApiTest` | O papel da API consegue ler o catálogo e reservar, e é recusado ao apagar ou alterar reservas, mudar preço, criar evento ou tabela, criar ou promover administrador, trocar senha, ler o histórico do Flyway, virar dono, criar large objects e ler arquivos do servidor. Também não entra nos bancos `postgres` e `template1`. As permissões são comparadas com uma lista exata: uma a mais quebra o teste |
-| `ProgramacaoDemoTest` | Rodar `demo.sql` duas vezes não duplica nada |
+| `PermissoesDaApiTest` | O papel da API consegue ler o catálogo e reservar, e é recusado ao alterar reservas, apagar qualquer coisa do catálogo, mudar o horário ou a sala de uma sessão, cancelar uma sessão vendida, sobrepor sessões, publicar ao criar, criar tabela, criar ou promover administrador, trocar senha, ler o histórico do Flyway, virar dono, criar large objects e ler arquivos do servidor. Também não entra nos bancos `postgres` e `template1`. As permissões, por tabela e por coluna, são comparadas com uma lista exata: uma a mais quebra o teste |
+| `ProgramacaoDemoTest` | Rodar `demo.sql` duas vezes não duplica nada, e rodar depois de um administrador mexer não desfaz nada |
 
 `Navegador` não é teste: é um cliente HTTP que guarda cookies e devolve o código anti-CSRF, como as telas fazem.
 
@@ -22,7 +25,7 @@ Papéis são do servidor PostgreSQL inteiro, então o banco `bilheteria_teste` u
 
 Na CI, o papel nasce com poderes de sobra, e os testes conferem que a migração os retira.
 
-`scripts/testar-imagem.sh` cobre o que o `./mvnw test` não alcança, com a imagem pronta e um banco vazio: a API se recusa a subir antes da migração, o perfil `migracao` termina com código 0, a API sobe e lista as sessões, a página inicial e os arquivos dela abrem sem login, e quem entrou continua conectado depois de o container da API ser trocado. Ele cria e apaga os próprios containers e roda na CI depois da construção da imagem.
+`scripts/testar-imagem.sh` cobre o que o `./mvnw test` não alcança, com a imagem pronta e um banco vazio: a API se recusa a subir antes da migração, o perfil `migracao` termina com código 0, a API sobe e lista as sessões, a página inicial e os arquivos dela abrem sem login, quem entrou continua conectado depois de o container da API ser trocado, e um evento tirado de cartaz continua fora depois de outra migração. Ele cria e apaga os próprios containers e roda na CI depois da construção da imagem.
 
 A CI também verifica os tipos e constrói as telas e confere o Ansible. **As telas não têm teste automático**: foram conferidas à mão no navegador.
 
@@ -38,4 +41,4 @@ Feitos uma vez, em 24/12/2026, **antes das correções que eles motivaram** e qu
 | Conexão com o banco congelada | A API não se recuperava. Motivou o `socketTimeout` |
 | Limite de memória do container da API | Com 160 MB não sobe, com 192 MB cai sob carga, com 256 MB aguentou |
 
-As medições seguintes estão no registro de cada etapa: [base, depois das correções](etapas/00-base.md#provas), [papel do banco](etapas/01-papel-do-banco.md#provas) e [login](etapas/02-login.md#provas).
+As medições seguintes estão no registro de cada etapa: [base, depois das correções](etapas/00-base.md#provas), [papel do banco](etapas/01-papel-do-banco.md#provas), [login](etapas/02-login.md#provas) e [administração](etapas/03-administracao.md#provas).

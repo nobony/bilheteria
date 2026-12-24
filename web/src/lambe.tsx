@@ -41,12 +41,12 @@ export function Linha({ children, x, y, largura, altura, cor }: LinhaProps) {
   )
 }
 
-/** Junta palavras curtas ("o", "de", "para") à palavra seguinte. */
-function quebrar(texto: string) {
+/** Uma linha por palavra. As de até `curtas` letras ("o", "de") se juntam à palavra seguinte. */
+function quebrar(texto: string, curtas: number) {
   const linhas: string[] = []
   let curta = ''
-  for (const palavra of texto.toUpperCase().split(/\s+/)) {
-    if (palavra.length <= 3) {
+  for (const palavra of texto.toUpperCase().trim().split(/\s+/)) {
+    if (palavra.length <= curtas) {
       curta += palavra + ' '
     } else {
       linhas.push(curta + palavra)
@@ -61,8 +61,8 @@ const LARGURA = 600
 const ENTRE_LINHAS = 14
 
 /** Calcula altura e posição de cada linha, alternando letra larga (baixa) e estreita (alta). */
-export function comporLinhas(texto: string) {
-  const linhas = quebrar(texto).map((linha, i) => {
+function comporLinhas(texto: string) {
+  const linhas = quebrar(texto, 3).map((linha, i) => {
     const avanco = i % 2 === 0 ? 0.8 : 0.52
     return { linha, altura: Math.min(170, (LARGURA / linha.length / avanco) * ALTURA_MAIUSCULA) }
   })
@@ -74,6 +74,52 @@ export function comporLinhas(texto: string) {
     return { linha, altura, y }
   })
   return { linhas: posicionadas, total: y }
+}
+
+/** Junta palavras em linhas de até `limite` letras. Uma palavra maior que isso fica sozinha. */
+function embrulhar([primeira, ...outras]: string[], limite: number) {
+  const linhas = [primeira]
+  for (const palavra of outras) {
+    const junto = `${linhas.at(-1)} ${palavra}`
+    if (junto.length <= limite) linhas[linhas.length - 1] = junto
+    else linhas.push(palavra)
+  }
+  return linhas
+}
+
+/**
+ * Faz o título encher uma área de qualquer tamanho. Testa todas as quebras de linha, e um título curto repetido até
+ * seis vezes, e fica com a combinação que menos precisa esticar ou achatar as letras.
+ */
+export function encaixar(texto: string, largura: number, altura: number) {
+  const palavras = quebrar(texto, 2)
+  let melhor: { linha: string; altura: number }[] = []
+  let menorErro = Infinity
+  for (let vezes = 1; vezes <= 6; vezes++) {
+    for (let limite = 1; limite <= texto.length; limite++) {
+      const bloco = embrulhar(palavras, limite)
+      const linhas = Array(vezes).fill(bloco).flat().map((linha: string, i) => ({
+        linha,
+        // Alterna letra larga (baixa) e estreita (alta), como em `comporLinhas`.
+        altura: (largura / linha.length / (i % 2 === 0 ? 0.76 : 0.58)) * ALTURA_MAIUSCULA,
+      }))
+      const total = linhas.reduce((soma, l) => soma + l.altura, 0)
+      // Repetir só vale a pena se melhorar bastante, daí o peso de `vezes`.
+      const erro = Math.abs(Math.log(total / (altura * 0.86))) + vezes * 0.15
+      if (erro < menorErro) {
+        menorErro = erro
+        melhor = linhas
+      }
+    }
+  }
+  const escala = altura / melhor.reduce((soma, l) => soma + l.altura, 0)
+  let y = 0
+  return melhor.map(({ linha, altura: natural }) => {
+    // De cada linha, uma parte é respiro. O acento da maiúscula precisa de mais.
+    const espaco = natural * escala
+    y += espaco
+    return { linha, y, altura: espaco * (/[À-Ý]/.test(linha) ? 0.78 : 0.88) }
+  })
 }
 
 /** Título em tipos de madeira. O texto de verdade fica disponível para leitores de tela. */

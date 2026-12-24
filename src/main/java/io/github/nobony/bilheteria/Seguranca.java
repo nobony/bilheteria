@@ -76,7 +76,7 @@ class Seguranca {
                                 new AuthorizationDecision(ehAdministrador(quem.get(), usuarios)))
                         .requestMatchers("/eventos", "/sessoes/**", "/conta", "/actuator/health", "/error").permitAll()
                         .requestMatchers("/", "/index.html", "/evento/*", "/sessao/*", "/ingresso/*", "/ingressos",
-                                "/entrar", "/criar-conta", "/assets/**", "/licencas/**", "/favicon.svg").permitAll()
+                                "/entrar", "/criar-conta", "/cabine/**", "/assets/**", "/licencas/**", "/favicon.svg").permitAll()
                         .anyRequest().authenticated())
                 .formLogin(login -> login
                         .loginProcessingUrl("/conta/entrar")

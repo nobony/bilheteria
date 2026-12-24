@@ -13,19 +13,22 @@ Site e API de venda de ingressos de cinema e teatro. Projeto de estudo, em portu
 3. **Repetir o mesmo pedido não compra de novo.** Veja a [decisão 7](docs/decisoes/007-codigo-gerado-pelo-cliente.md).
 4. **Cada pessoa só vê as próprias compras.** O código de outra pessoa responde como se não existisse. Veja a [decisão 10](docs/decisoes/010-contas-e-dono-da-compra.md).
 5. **A API não cria nem promove administrador.** Quem impede é a permissão no banco.
-6. **Nenhum segredo no Git, na imagem ou em registros.** `ansible/group_vars/bilheteria/vault.yml` é criptografado e só o dono o altera.
-7. **Quem escreve não aprova o próprio trabalho.** Veja [como foi feito](docs/como-foi-feito.md).
-8. **A documentação só afirma o que foi conferido.** Número medido leva data e diz se pode ser repetido.
-9. **O simples ganha.** O código precisa caber na explicação de quem está começando.
+6. **Ingresso vendido não muda.** Nenhuma ação de administrador altera o nome do evento, o horário, a sala, o lugar ou o preço de quem já comprou, e quem garante é o banco. Veja a [decisão 11](docs/decisoes/011-cadastro-sem-apagar.md).
+7. **Nenhum segredo no Git, na imagem ou em registros.** `ansible/group_vars/bilheteria/vault.yml` é criptografado e só o dono o altera.
+8. **Quem escreve não aprova o próprio trabalho.** Veja [como foi feito](docs/como-foi-feito.md).
+9. **A documentação só afirma o que foi conferido.** Número medido leva data e diz se pode ser repetido.
+10. **O simples ganha.** O código precisa caber na explicação de quem está começando.
 
 ## Onde está cada coisa
 
 | Procuro | Está em |
 |---|---|
 | Regras da compra | `ReservaService.java` e `ReservaRepository.java`, em `src/main/java` |
+| Regras do cadastro | `AdministracaoService.java` e a migração `V5__administracao.sql` |
 | Quem pode chamar o quê, login e CSRF | `Seguranca.java` |
 | Tabelas | `src/main/resources/db/migration` |
 | Tela da compra, a mais delicada | `web/src/telas/Sessao.tsx` |
+| Telas do administrador | `web/src/telas/cabine` |
 | Cores, letras e o que evitar no visual | [docs/design-system.md](docs/design-system.md) |
 | Implantação | `ansible/roles/bilheteria` e `Containerfile` |
 | Motivo de uma escolha | [docs/decisoes](docs/decisoes/README.md) |
@@ -55,6 +58,10 @@ As demais pastas estão no mapa do [README](README.md#mapa-das-pastas).
 - **Usuários do PostgreSQL são do servidor inteiro.** `bilheteria` e `bilheteria_teste` dividem os mesmos: um teste que troca uma senha troca também a do banco principal.
 - **O banco de testes não é limpo entre os testes.** Eles criam salas com nome sorteado, em `DadosDeTeste`.
 - **Rota de tela nova** precisa entrar também em `PaginasController` e na lista pública de `Seguranca`. Rota da API que não está em `Seguranca` exige login. Caminho novo da API entra também no `proxy` de `web/vite.config.ts`.
+- **`demo.sql` roda a cada playbook, em bancos onde um administrador já mexeu.** Ele só acrescenta: veja a [decisão 13](docs/decisoes/013-demonstracao-nao-desfaz.md).
+- **`sessao.duracao_min` é preenchida por gatilho.** Quem cria uma sessão, mesmo em um teste, não escreve nela. Duas sessões de teste na mesma sala precisam estar longe uma da outra.
+- **Toda consulta de sessão à venda precisa de `not cancelada`.**
+- **`/admin` é a API; as telas ficam em `/cabine`.**
 - **O perfil `migracao` não tem servidor web.** Uma peça que depende dele precisa de `@ConditionalOnWebApplication`, ou a migração não inicia. Os testes em Java não pegam isso; o `testar-imagem.sh`, sim.
 - **`UsuarioLogado` fica gravado no banco.** Uma mudança incompatível nela desconecta todo mundo na atualização. Classe nova dentro do login, nossa ou do Spring, precisa entrar em `CLASSES_DO_ACESSO`, em `Seguranca`; `LoginTest` falha se faltar.
 - **Texto digitado por um usuário nunca vai colado em um comando do dono do banco.** Use variável do `psql`, como em [Virar administrador](README.md#virar-administrador). O `psql -c` não troca variáveis: o SQL precisa vir pela entrada padrão.

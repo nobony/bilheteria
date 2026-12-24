@@ -7,7 +7,7 @@ Cada etapa concluída tem um registro: o problema, o que mudou, o que as revisõ
 | 0 | [Base: compra sem venda dupla, telas, Ansible e CI](00-base.md) | concluída |
 | 1 | [Papel do banco com privilégios mínimos para a API](01-papel-do-banco.md) | concluída |
 | 2 | [Login com papéis de cliente e administrador](02-login.md) | concluída |
-| 3 | Cadastro de eventos, salas, sessões e assentos | a fazer |
+| 3 | [Cadastro de eventos, salas, sessões e assentos](03-administracao.md) | concluída |
 | 4 | Reserva temporária do assento, com expiração | a fazer |
 | 5 | Pagamento simulado, cancelamento e histórico | a fazer |
 | 6 | Documentação OpenAPI e limite de pedidos por cliente | a fazer |

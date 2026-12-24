@@ -36,12 +36,14 @@ class ReservaController {
             UUID codigo,
             @NotNull Long sessaoId,
             @NotNull @Size(min = 1, max = 6) Set<@NotNull Long> assentoIds,
-            @NotBlank @Size(max = 80) @Pattern(regexp = NOME) String nomeCliente) {}
+            @NotBlank @Size(max = 80) @Pattern(regexp = NOME) String nomeCliente,
+            Integer precoCentavos) {}
 
     record ReservaCriada(UUID codigo) {}
 
-    record Ingresso(UUID codigo, String nomeCliente, String evento, String tipo, String cartaz, String classificacao,
-            String sala, OffsetDateTime horario, int totalCentavos, List<String> assentos) {}
+    record Ingresso(UUID codigo, String nomeCliente, String evento, String tipo, String cartaz, String cartazCor,
+            String cartazComposicao, String classificacao, String sala, OffsetDateTime horario,
+            int totalCentavos, List<String> assentos) {}
 
     private final ReservaRepository reservas;
     private final ReservaService service;
@@ -67,7 +69,7 @@ class ReservaController {
         UUID codigo = Objects.requireNonNullElseGet(pedido.codigo(), UUID::randomUUID);
         try {
             service.reservar(codigo, usuario.id(), pedido.sessaoId(), pedido.assentoIds(),
-                    pedido.nomeCliente().strip());
+                    pedido.nomeCliente().strip(), pedido.precoCentavos());
             return new ReservaCriada(codigo);
         } catch (DuplicateKeyException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Assento já reservado para esta sessão");
@@ -94,8 +96,9 @@ class ReservaController {
     /** Junta as linhas de uma compra, uma por lugar, em um ingresso. */
     private static Ingresso ingresso(List<ReservaRepository.LinhaDoIngresso> linhas) {
         var l = linhas.getFirst();
-        return new Ingresso(l.codigo(), l.nomeCliente(), l.evento(), l.tipo(), l.cartaz(), l.classificacao(),
-                l.sala(), l.horario(), linhas.stream().mapToInt(ReservaRepository.LinhaDoIngresso::precoCentavos).sum(),
+        return new Ingresso(l.codigo(), l.nomeCliente(), l.evento(), l.tipo(), l.cartaz(), l.cartazCor(),
+                l.cartazComposicao(), l.classificacao(), l.sala(), l.horario(),
+                linhas.stream().mapToInt(ReservaRepository.LinhaDoIngresso::precoCentavos).sum(),
                 linhas.stream().map(ReservaRepository.LinhaDoIngresso::assento).toList());
     }
 }

@@ -6,12 +6,12 @@ Quem compra quatro lugares quer os quatro. Ficar com três porque o último foi 
 
 ## Decisão
 
-`ReservaRepository.reservar` grava todos os lugares com um `INSERT ... SELECT`. O próprio `SELECT` confere se o evento está publicado, se a sessão ainda não começou e se os lugares são da sala dela. O método do serviço é `@Transactional` e compara o total gravado com o total pedido.
+`ReservaRepository.reservar` grava todos os lugares com um `INSERT ... SELECT`. O próprio `SELECT` confere se o evento está publicado, se a sessão ainda não começou nem foi cancelada, se o preço é o que a pessoa viu e se os lugares são da sala dela. O método do serviço é `@Transactional` e compara o total gravado com o total pedido.
 
 ## Consequências
 
 - Se um lugar já foi vendido, o comando inteiro falha e nada é gravado (`409`).
-- Se um lugar não existe ou é de outra sala, ou se o evento não está publicado, o total não bate, a exceção desfaz a transação (`404`).
+- Se um lugar não existe ou é de outra sala, ou se o evento não está publicado, o total não bate, a exceção desfaz a transação (`404`, ou `412` se o preço mudou).
 - A resposta não diz qual lugar causou a recusa.
 - Os lugares são gravados em ordem de `id`, para duas compras não travarem uma à outra.
 

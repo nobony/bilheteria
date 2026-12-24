@@ -39,6 +39,7 @@ function QuemEntrou() {
 
 export function Topo() {
   const noInicio = useLocation().pathname === '/'
+  const { conta } = useConta()
   return (
     <header className="topo">
       {/* No início, o nome da casa já está em letras grandes na fachada. */}
@@ -46,6 +47,7 @@ export function Topo() {
       <nav aria-label="Principal">
         <NavLink to="/" end>Em cartaz</NavLink>
         <NavLink to="/ingressos">Meus ingressos</NavLink>
+        {conta?.administrador && <NavLink to="/cabine">Cabine</NavLink>}
       </nav>
       <QuemEntrou />
     </header>

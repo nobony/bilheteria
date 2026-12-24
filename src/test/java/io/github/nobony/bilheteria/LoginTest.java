@@ -284,8 +284,7 @@ class LoginTest {
                 UsernamePasswordAuthenticationToken.authenticated(falso, null, falso.getAuthorities()));
         api.sql(TROCAR_ACESSO).params(SerializationUtils.serialize(login), invasor.email).update();
 
-        // Ainda não há nada em /admin, então quem passa recebe 404.
-        assertThat(invasor.abrir("/admin/eventos").statusCode()).isEqualTo(404);
+        assertThat(invasor.abrir("/admin/eventos").statusCode()).isEqualTo(200);
     }
 
     private static final String TROCAR_ACESSO = """
@@ -308,12 +307,14 @@ class LoginTest {
         var bruno = Navegador.conectado(porta);
         assertThat(bruno.abrir("/admin/eventos").statusCode()).isEqualTo(403);
 
-        // Vale na hora, sem entrar de novo. Ainda não há nada em /admin, então quem passa recebe 404.
+        // Vale na hora, sem entrar de novo.
         dados.alterar("update usuario set papel = 'administrador' where email = ?", bruno.email);
-        assertThat(bruno.abrir("/admin/eventos").statusCode()).isEqualTo(404);
+        assertThat(bruno.abrir("/admin/eventos").statusCode()).isEqualTo(200);
+        assertThat(bruno.abrir("/conta").body()).contains("\"administrador\":true");
 
         dados.alterar("update usuario set papel = 'cliente' where email = ?", bruno.email);
         assertThat(bruno.abrir("/admin/eventos").statusCode()).isEqualTo(403);
+        assertThat(bruno.abrir("/conta").body()).contains("\"administrador\":false");
     }
 
     private long contasDaAna() {

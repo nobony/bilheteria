@@ -43,21 +43,35 @@ erDiagram
     sessao ||--o{ reserva : vende
     assento ||--o{ reserva : ocupa
     usuario |o--o{ reserva : compra
+    usuario ||--o{ registro_admin : muda
     spring_session ||--o{ spring_session_attributes : guarda
 ```
 
 Uma compra de três lugares grava três linhas em `reserva`, com o mesmo `codigo` e o mesmo `usuario_id`. As compras de antes das contas e as da demonstração têm `usuario_id` nulo.
 
-`spring_session` guarda quem está conectado. Não confunda com `sessao`, que é a do filme.
+`registro_admin` guarda o que cada administrador mudou. `spring_session` guarda quem está conectado. Não confunda com `sessao`, que é a do filme.
 
 ## Quem pode o quê no banco
 
 | Papel | Quem usa | O que pode |
 |---|---|---|
 | `bilheteria` | O container de migração e a manutenção (`podman exec`) | Tudo: é o dono das tabelas e superusuário |
-| `bilheteria_api` | A API | Ler `evento`, `sala`, `assento`, `sessao`, `reserva` e `usuario`; inserir em `reserva`; inserir em `usuario`, menos a coluna `papel`; e tudo em `spring_session` e `spring_session_attributes`, menos mudar a estrutura |
+| `bilheteria_api` | A API | Ler `evento`, `sala`, `assento`, `sessao`, `reserva` e `usuario`, e escrever só o que está na tabela abaixo |
 
-A API não altera nem apaga reservas, não muda preços, não cria administradores e não cria tabelas. Uma tabela nova nasce fechada para ela: a migração que a cria precisa dar a permissão, e `PermissoesDaApiTest` precisa ser atualizado junto. O motivo está na [decisão 8](decisoes/008-papel-da-api-e-migracao-separada.md).
+O que `bilheteria_api` escreve:
+
+| Tabela | Insere | Altera |
+|---|---|---|
+| `evento` | tudo, menos `publicado` e `cartaz` | tudo, menos `cartaz` |
+| `sala` | `nome` e `tipo` | `arquivada` |
+| `assento` | `sala_id` e `nome` | nada |
+| `sessao` | evento, sala, horário e preço | preço, `cancelada` e `versao` |
+| `reserva` | tudo | nada |
+| `usuario` | tudo, menos `papel` | nada |
+| `registro_admin` | quem e o quê. Não lê | nada |
+| `spring_session` e `spring_session_attributes` | tudo | tudo, e também apaga |
+
+Fora das duas tabelas de acesso, a API não apaga nada. Também não altera reservas, não cria administradores e não cria tabelas. Uma tabela nova nasce fechada para ela: a migração que a cria precisa dar a permissão, e `PermissoesDaApiTest` precisa ser atualizado junto. O motivo está na [decisão 8](decisoes/008-papel-da-api-e-migracao-separada.md).
 
 ## Migração
 
@@ -70,7 +84,7 @@ Isso acontece em um passo separado, antes de a API nova subir. O playbook roda a
 3. com o perfil `demo` ligado, cria a programação fictícia dos próximos 30 dias;
 4. termina, com código 0 se deu certo.
 
-A API sobe com o Flyway desligado. Ao iniciar, `ConferenciaDoBanco` tenta ler as oito tabelas. Se não consegue, a API para e escreve o motivo no log. Isso pega um banco vazio ou parado em uma versão anterior à `V4`, mas não uma migração futura que só mude tabelas que já existem.
+A API sobe com o Flyway desligado. Ao iniciar, `ConferenciaDoBanco` tenta ler as tabelas que usa e uma coluna da `V5`. Se não consegue, a API para e escreve o motivo no log. Isso pega um banco vazio ou parado em uma versão anterior à `V5`. Uma migração futura que a API exija precisa atualizar essa consulta.
 
 Como a API anterior continua atendendo durante a migração, cada migração precisa ser compatível com ela. Acrescentar é seguro; apagar ou renomear uma coluna em uso pede dois passos, em versões diferentes.
 
@@ -102,14 +116,29 @@ sequenceDiagram
 
 Os motivos estão nas decisões [9](decisoes/009-login-com-sessao-no-banco.md) e [10](decisoes/010-contas-e-dono-da-compra.md).
 
+## O cadastro
+
+A cabine (`/cabine`) chama as rotas de `/admin`. `AdministracaoController` valida, `AdministracaoService` abre a transação e traduz o "não" do banco em uma explicação, e `AdministracaoRepository` tem o SQL.
+
+O que o banco garante, mesmo sem o Java:
+
+| Regra | Quem garante |
+|---|---|
+| O horário, a sala e o evento de uma sessão não mudam | a API não tem permissão nessas colunas |
+| Sessão vendida não é cancelada, e sessão cancelada não vende | chave estrangeira `reserva_sessao_nao_cancelada` |
+| Duas sessões não ocupam a mesma sala | restrição `sessao_sem_sobreposicao` |
+| A duração usada nessa conta é a do evento | gatilhos `sessao_copia_duracao` e `evento_muda_duracao` |
+
+Os motivos estão nas decisões [11](decisoes/011-cadastro-sem-apagar.md) e [12](decisoes/012-sala-sem-sobreposicao.md).
+
 ## O caminho de uma compra
 
-1. O navegador sorteia o código da compra e envia `POST /reservas` com ele, a sessão, os lugares e o nome.
+1. O navegador sorteia o código da compra e envia `POST /reservas` com ele, a sessão, os lugares, o nome e o preço que está na tela.
 2. O Spring Security confere o código anti-CSRF e quem está conectado. Sem isso, a resposta é `403` ou `401`, e nada é gravado.
 3. `LimiteDoCorpo` recusa corpos acima de 16 KB, e `ReservaController` valida o pedido: de 1 a 6 lugares e nome com até 80 caracteres, com ao menos uma letra e sem caracteres invisíveis.
 4. `ReservaService` abre a transação e procura uma compra da pessoa com o mesmo código. Se já existe, devolve o código e para aqui. Se o código é da compra de outra pessoa, recusa com `409`.
-5. `ReservaRepository` grava todos os lugares com um único `INSERT`. O comando só encontra lugares da sala daquela sessão, só se ela ainda não começou e se o evento está publicado.
-6. O serviço compara quantos lugares foram gravados com quantos foram pedidos. Se faltou algum, desfaz tudo e responde `404`.
+5. `ReservaRepository` grava todos os lugares com um único `INSERT`. O comando só encontra lugares da sala daquela sessão, só se ela não foi cancelada nem começou, se o evento está publicado e se o preço é o que a pessoa viu.
+6. O serviço compara quantos lugares foram gravados com quantos foram pedidos. Se faltou algum, desfaz tudo e responde `404`, ou `412` se foi o preço que mudou.
 7. Se deu certo, a API responde `201` com o código.
 
 ## Quando a resposta não chega

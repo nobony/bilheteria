@@ -31,6 +31,17 @@ export function dia(iso: string) {
 
 export const preco = (centavos: number) => formatoPreco.format(centavos / 100)
 
+/** 2800 vira "28,00", para preencher um campo. */
+export const reais = (centavos: number) =>
+  `${Math.trunc(centavos / 100)},${String(centavos % 100).padStart(2, '0')}`
+
+/** "1.234,5" vira 123450. Junta os algarismos, sem conta com vírgula. Devolve undefined se não entender. */
+export function lerCentavos(texto: string) {
+  const partes = texto.trim().match(/^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/)
+  if (!partes) return undefined
+  return Number(partes[1].replaceAll('.', '') + (partes[2] ?? '').padEnd(2, '0'))
+}
+
 /** ["C7", "C8", "C9"] vira "C7, C8 e C9" */
 export const lista = (nomes: string[]) => new Intl.ListFormat('pt-BR').format(nomes)
 

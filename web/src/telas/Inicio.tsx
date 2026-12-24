@@ -56,7 +56,7 @@ function CartazNaParede({ evento, sessoes }: { evento: Evento; sessoes: Sessao[]
   return (
     <li>
       <Link to={`/evento/${evento.id}`}>
-        <Cartaz chave={evento.cartaz} nome={evento.nome} />
+        <Cartaz estilo={evento} nome={evento.nome} />
         <h3>{evento.nome}</h3>
         {proxima && <p>Próxima sessão: {dia(proxima.horario)}, {hora(proxima.horario)}</p>}
       </Link>

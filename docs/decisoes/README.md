@@ -12,3 +12,6 @@ Cada arquivo registra uma escolha, o motivo e o que ela custa.
 8. [Papel de menor privilégio e migração separada](008-papel-da-api-e-migracao-separada.md)
 9. [Login com cookie e acesso guardado no PostgreSQL](009-login-com-sessao-no-banco.md)
 10. [Contas, papéis e dono da compra](010-contas-e-dono-da-compra.md)
+11. [Cadastro pela API, sem apagar nada](011-cadastro-sem-apagar.md)
+12. [Sessões que não se sobrepõem na mesma sala](012-sala-sem-sobreposicao.md)
+13. [A demonstração não desfaz o que o administrador mudou](013-demonstracao-nao-desfaz.md)

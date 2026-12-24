@@ -34,6 +34,11 @@ h1, h2, h3 {
   text-wrap: balance;
 }
 
+/* Nome de evento ou de sala sem espaços quebra, em vez de alargar a página no celular. */
+h1, h2, h3, .sala-dados, .ingresso-sala, .horario span, .guardado-evento {
+  overflow-wrap: anywhere;
+}
+
 ul, ol {
   list-style: none;
 }

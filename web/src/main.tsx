@@ -6,6 +6,7 @@ import './estilos/evento.css'
 import './estilos/sessao.css'
 import './estilos/ingresso.css'
 import './estilos/conta.css'
+import './estilos/cabine.css'
 
 import { StrictMode, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -13,6 +14,9 @@ import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 're
 
 import { ProvedorDaConta, SoComConta } from './conta'
 import { LimiteDeErro, Rodape } from './pecas'
+import { TelaDoEvento } from './telas/cabine/Evento'
+import { TelaProgramacao } from './telas/cabine/Programacao'
+import { TelaSalas } from './telas/cabine/Salas'
 import { TelaCriarConta, TelaEntrar } from './telas/Conta'
 import { TelaEvento } from './telas/Evento'
 import { TelaIngresso } from './telas/Ingresso'
@@ -50,6 +54,9 @@ function App() {
             <Route path="/ingressos" element={<SoComConta><TelaIngressos /></SoComConta>} />
             <Route path="/entrar" element={<TelaEntrar />} />
             <Route path="/criar-conta" element={<TelaCriarConta />} />
+            <Route path="/cabine" element={<SoComConta><TelaProgramacao /></SoComConta>} />
+            <Route path="/cabine/evento/:id" element={<SoComConta><TelaDoEvento /></SoComConta>} />
+            <Route path="/cabine/salas" element={<SoComConta><TelaSalas /></SoComConta>} />
             <Route path="*" element={<TelaNaoEncontrada />} />
           </Routes>
         </LimiteDeErro>

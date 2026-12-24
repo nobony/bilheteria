@@ -63,6 +63,11 @@ class Navegador {
                 .header("X-XSRF-TOKEN", cookie("XSRF-TOKEN")).POST(HttpRequest.BodyPublishers.ofString(json)));
     }
 
+    HttpResponse<String> mudar(String caminho, String json) {
+        return pedir(novo(caminho).header("Content-Type", "application/json")
+                .header("X-XSRF-TOKEN", cookie("XSRF-TOKEN")).PUT(HttpRequest.BodyPublishers.ofString(json)));
+    }
+
     HttpResponse<String> enviarSemCsrf(String caminho, String json) {
         return pedir(novo(caminho).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json)));
