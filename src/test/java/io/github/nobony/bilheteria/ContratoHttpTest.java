@@ -12,8 +12,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
@@ -21,21 +21,20 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(DadosDeTeste.class)
 class ContratoHttpTest {
 
     @Autowired
     MockMvcTester http;
 
     @Autowired
-    JdbcClient jdbc;
-
     DadosDeTeste dados;
+
     List<Long> assentos;
     long sessao;
 
     @BeforeEach
     void preparar() {
-        dados = new DadosDeTeste(jdbc);
         long sala = dados.novaSala();
         assentos = dados.novosAssentos(sala, 7);
         sessao = dados.novaSessao(sala, "1 day");

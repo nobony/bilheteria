@@ -1,0 +1,19 @@
+---
+# Recebe bilheteria_papel e bilheteria_papel_senha. A senha vai pela entrada padrão, nunca como argumento.
+# Por isso o texto do script é que vai como argumento, no "sh -c": a entrada padrão já está ocupada pela senha.
+- name: Deixar o papel com login e com a senha do cofre
+  ansible.builtin.command:
+    argv:
+      - podman
+      - exec
+      - --interactive
+      - "{{ bilheteria_db_container }}"
+      - sh
+      - -c
+      - "{{ lookup('ansible.builtin.file', 'definir_senha.sh') }}"
+      - definir_senha.sh
+      - "{{ bilheteria_papel }}"
+    stdin: "{{ bilheteria_papel_senha }}"
+  register: bilheteria_senha
+  changed_when: "'senha alterada' in bilheteria_senha.stdout"
+  no_log: true

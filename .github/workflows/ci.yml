@@ -20,8 +20,9 @@ jobs:
     timeout-minutes: 10
 
     env:
-      # Senha descartável: este banco só existe durante a execução da CI.
+      # Senhas descartáveis: este banco só existe durante a execução da CI.
       DB_SENHA: senha-descartavel-da-ci
+      DB_API_SENHA: outra-senha-descartavel-da-ci
 
     services:
       postgres:
@@ -48,6 +49,14 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: maven
+
+      # Fora da CI, quem dá login e senha a este papel é o playbook.
+      # Ele nasce aqui com poderes a mais de propósito: os testes conferem que a migração V3 os retira.
+      - name: Preparar o papel da API
+        run: >-
+          docker exec ${{ job.services.postgres.id }} psql -U bilheteria -d bilheteria_teste
+          -c "create role bilheteria_api login superuser createdb createrole
+          in role bilheteria password '$DB_API_SENHA'"
 
       - name: Rodar os testes
         run: ./mvnw -B -ntp test
@@ -112,3 +121,18 @@ jobs:
 
       - name: Construir a imagem
         run: podman build -t bilheteria-api .
+
+      - name: Migrar um banco vazio e subir a API com esta imagem
+        run: bash scripts/testar-imagem.sh localhost/bilheteria-api
+
+  documentacao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Conferir links, decisões e etapas
+        run: python3 scripts/conferir-docs.py

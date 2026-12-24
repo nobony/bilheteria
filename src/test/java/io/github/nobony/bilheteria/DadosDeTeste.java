@@ -4,15 +4,26 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
-import org.springframework.jdbc.core.simple.JdbcClient;
+import javax.sql.DataSource;
 
-/** Cria salas, lugares e sessões para os testes. Os nomes são sorteados porque o banco não é limpo entre eles. */
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+
+/**
+ * Cria salas, lugares e sessões para os testes. Os nomes são sorteados porque o banco não é limpo entre eles.
+ * Entra no banco como dono, porque o papel da API não pode criar nada disso.
+ */
 class DadosDeTeste {
 
+    final DataSource bancoDoDono;
     private final JdbcClient jdbc;
 
-    DadosDeTeste(JdbcClient jdbc) {
-        this.jdbc = jdbc;
+    DadosDeTeste(@Value("${spring.datasource.url}") String url,
+            @Value("${spring.flyway.user}") String dono,
+            @Value("${spring.flyway.password}") String senha) {
+        bancoDoDono = new DriverManagerDataSource(url, dono, senha);
+        jdbc = JdbcClient.create(bancoDoDono);
     }
 
     long novaSala() {
@@ -31,6 +42,10 @@ class DadosDeTeste {
         long evento = inserir("insert into evento (nome, publicado) values (?, true) returning id", "Show");
         return inserir("insert into sessao (evento_id, sala_id, horario) values (?, ?, now() + ?::interval) returning id",
                 evento, sala, daquiA);
+    }
+
+    void alterar(String sql, Object... valores) {
+        jdbc.sql(sql).params(valores).update();
     }
 
     long contar(String sql, Object... valores) {

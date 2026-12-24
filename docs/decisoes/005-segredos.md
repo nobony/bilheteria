@@ -1,25 +1,25 @@
-# 5. Senha no Ansible Vault e no podman secret
+# 5. Senhas no Ansible Vault e no podman secret
 
 ## Contexto
 
-O banco precisa de senha, o código fica no GitHub e o playbook deve rodar com um comando.
+O banco precisa de duas senhas, a do dono e a do papel da API ([decisão 8](008-papel-da-api-e-migracao-separada.md)). O código fica no GitHub e o playbook deve rodar com um comando.
 
 ## Decisão
 
-- **No repositório:** a senha fica em `ansible/group_vars/bilheteria/vault.yml`, criptografada com o Ansible Vault.
-- **Na máquina:** o playbook a entrega ao Podman como segredo, e os containers a recebem ao iniciar.
-- **Nos registros do Ansible:** a tarefa usa `no_log: true`.
-- **No banco:** `POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256` exige a senha também em `localhost`. Por padrão, a imagem do PostgreSQL aceita conexões de `localhost` sem conferir a senha, e é por `localhost` que a API chega ao banco dentro do pod.
+- **No repositório:** as senhas ficam em `ansible/group_vars/bilheteria/vault.yml`, criptografadas com o Ansible Vault.
+- **Na máquina:** o playbook as entrega ao Podman como dois segredos, e cada container recebe só o que usa. O da API não recebe a senha do dono.
+- **Nos registros do Ansible:** as tarefas que usam senha têm `no_log: true`.
+- **No banco:** `POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256` exige a senha também em `localhost`. Por padrão, a imagem do PostgreSQL aceita conexões de `localhost` sem conferir a senha, e é por `localhost` que a API chega ao banco dentro do pod. O PostgreSQL só lê essa opção ao criar o volume; nos antigos, o playbook corrige o `pg_hba.conf`.
+- **Trocar uma senha:** o playbook tenta entrar no banco com a senha do cofre. Se não consegue, define a senha pelo socket local. Ela chega ao container pela entrada padrão, porque argumentos de processo aparecem no `ps`, e o `\password` do `psql` a embaralha antes de enviá-la, para não aparecer no log do banco.
 
 ## Consequências
 
-- A senha não aparece em texto aberto no Git, na imagem nem na saída do Ansible.
+- As senhas não aparecem em texto aberto no Git, na imagem nem na saída do Ansible.
 - Se o repositório for público, a segurança do arquivo depende da força da senha do cofre.
 - Quem clona o projeto precisa criar o próprio `vault.yml`.
 - O segredo do Podman não é criptografado no disco: quem tem acesso ao usuário da máquina consegue lê-lo.
-- A exigência de senha em `localhost` só vale para volumes novos, porque o PostgreSQL lê essa opção ao criar o banco. O README mostra como corrigir um volume antigo.
-- A API usa o usuário dono do banco, que é superusuário. Um papel só com as permissões necessárias é o próximo passo.
-- Trocar a senha exige mudá-la também dentro do banco.
+- Pelo socket, dentro do container do banco, ninguém precisa de senha. É por ele que o playbook e o `podman exec` fazem manutenção, e a API não o alcança.
+- Quem controla o usuário da máquina controla o banco.
 
 ## Alternativas
 

@@ -1,0 +1,63 @@
+# Contexto para quem vai mexer no projeto
+
+Leia isto antes de mudar qualquer coisa, seja você uma pessoa ou um agente de IA. Aqui fica só o que evita estrago; o resto está em [docs/README.md](docs/README.md).
+
+## O que é
+
+Site e API de venda de ingressos de cinema e teatro. Projeto de estudo, em português do Brasil, com programação fictícia e sem cobrança.
+
+## Regras que não podem quebrar
+
+1. **O mesmo assento nunca é vendido duas vezes na mesma sessão.** Quem garante é a restrição única do PostgreSQL, não o Java, a tela ou um cache. Veja a [decisão 1](docs/decisoes/001-unicidade-no-banco.md).
+2. **A compra é inteira ou não existe.** Quem pede três lugares fica com três ou com nenhum.
+3. **Repetir o mesmo pedido não compra de novo.** Veja a [decisão 7](docs/decisoes/007-codigo-gerado-pelo-cliente.md).
+4. **Nenhum segredo no Git, na imagem ou em registros.** `ansible/group_vars/bilheteria/vault.yml` é criptografado e só o dono o altera.
+5. **Quem escreve não aprova o próprio trabalho.** Veja [como foi feito](docs/como-foi-feito.md).
+6. **A documentação só afirma o que foi conferido.** Número medido leva data e diz se pode ser repetido.
+7. **O simples ganha.** O código precisa caber na explicação de quem está começando.
+
+## Onde está cada coisa
+
+| Procuro | Está em |
+|---|---|
+| Regras da compra | `ReservaService.java` e `ReservaRepository.java`, em `src/main/java` |
+| Tabelas | `src/main/resources/db/migration` |
+| Tela da compra, a mais delicada | `web/src/telas/Sessao.tsx` |
+| Cores, letras e o que evitar no visual | [docs/design-system.md](docs/design-system.md) |
+| Implantação | `ansible/roles/bilheteria` e `Containerfile` |
+| Motivo de uma escolha | [docs/decisoes](docs/decisoes/README.md) |
+| O que já foi feito e o que falta | [docs/etapas](docs/etapas/README.md) |
+| Significado de um termo | [docs/glossario.md](docs/glossario.md) |
+
+As demais pastas estão no mapa do [README](README.md#mapa-das-pastas).
+
+## Comandos
+
+| Para | Comando |
+|---|---|
+| Testar a API | `./mvnw test` (precisa do banco: veja [Como testar](README.md#como-testar)) |
+| Construir as telas e conferir os tipos | `cd web && npm ci && npm run build` |
+| Conferir a sintaxe do Ansible, sem a senha do cofre | `ansible-playbook -i localhost, ansible/site.yml --syntax-check` |
+| Migrar um banco vazio e subir a API com a imagem pronta | `bash scripts/testar-imagem.sh localhost/bilheteria-api` |
+| Conferir a documentação | `python3 scripts/conferir-docs.py` |
+
+## Armadilhas já conhecidas
+
+- **Migração aplicada não se edita.** `V1` e `V2` já rodaram em bancos reais, e o Flyway recusa um arquivo alterado. Mudança no banco é sempre um arquivo novo.
+- **Rede própria do Podman falha no WSL usado aqui.** Por isso existe o pod: [decisão 4](docs/decisoes/004-pod-em-vez-de-rede.md).
+- **`./mvnw` falha dentro da imagem `ubi10/openjdk-25`,** que não consegue descompactar o Maven baixado. O `Containerfile` usa o `mvn` que já vem na imagem.
+- **Imagem nova ou senha nova não troca o container sozinha.** Quem faz o playbook perceber a diferença é o `image_strict` e a etiqueta `segredo`, na tarefa `Rodar a API`. Sem eles, a versão antiga continua no ar.
+- **Variáveis `POSTGRES_*` só valem na criação do volume.** Em um banco que já existe, quem aplica a senha do cofre é o playbook, com `definir_senha.sh`.
+- **O fim da saída da migração é o que o playbook mostra quando ela falha.** Uma migração nunca deve escrever uma senha.
+- **Usuários do PostgreSQL são do servidor inteiro.** `bilheteria` e `bilheteria_teste` dividem os mesmos: um teste que troca uma senha troca também a do banco principal.
+- **O banco de testes não é limpo entre os testes.** Eles criam salas com nome sorteado, em `DadosDeTeste`.
+- **Rota de tela nova** precisa entrar também em `PaginasController`.
+
+## Uma mudança está pronta quando
+
+- os testes passam e existe teste para a regra nova;
+- a atualização a partir da versão anterior preserva os dados;
+- a segunda execução seguida do playbook termina com `changed=0`;
+- outra pessoa ou agente revisou e tentou burlar, e os achados foram resolvidos ou registrados;
+- README, decisões e o [registro da etapa](docs/etapas/modelo.md) foram atualizados;
+- `python3 scripts/conferir-docs.py` passa.

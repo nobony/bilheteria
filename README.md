@@ -48,14 +48,15 @@ git clone https://github.com/nobony/bilheteria.git
 cd bilheteria
 ```
 
-A senha do banco fica em `ansible/group_vars/bilheteria/vault.yml`, criptografada com a senha de cofre do autor. Troque esse arquivo por um seu:
+O banco tem duas senhas: a do dono, usada só nas migrações, e a do papel com que a API entra. As duas ficam em `ansible/group_vars/bilheteria/vault.yml`, criptografadas com a senha de cofre do autor. Troque esse arquivo por um seu, com senhas sorteadas:
 
 ```bash
-echo "vault_db_senha: \"$(head -c 24 /dev/urandom | base64 -w0)\"" > ansible/group_vars/bilheteria/vault.yml
-ansible-vault encrypt ansible/group_vars/bilheteria/vault.yml
+{ echo "vault_db_senha: \"$(head -c 24 /dev/urandom | base64 -w0)\""
+  echo "vault_api_senha: \"$(head -c 24 /dev/urandom | base64 -w0)\""
+} | ansible-vault encrypt --output ansible/group_vars/bilheteria/vault.yml
 ```
 
-O segundo comando pede para você criar a senha do cofre. Guarde-a: ela será pedida sempre que o playbook rodar.
+O comando pede para você criar a senha do cofre. Guarde-a: ela será pedida sempre que o playbook rodar. As senhas do banco não aparecem na tela nem são gravadas em texto aberto.
 
 ### Subir tudo
 
@@ -65,18 +66,31 @@ ansible-playbook -i ansible/inventory.ini ansible/site.yml -K --ask-vault-pass
 
 O Ansible pede a senha do `sudo` (`-K`), usada só para instalar pacotes, e a senha do cofre. Quando ele terminar, abra <http://localhost:8080>.
 
-O mesmo comando serve para atualizar. Se nada mudou, ele não altera nada. Se o código mudou, ele reconstrói a imagem e troca só o container da API, que fica alguns segundos fora do ar.
+O mesmo comando serve para atualizar. Se nada mudou, ele não troca nenhum container; só a programação fictícia ganha os dias que faltam. Se o código mudou, ele reconstrói a imagem, migra o banco e troca só o container da API, que fica alguns segundos fora do ar. Se a migração falhar, ele para antes da troca, e a API anterior continua no ar.
 
 Os valores padrão (nomes, portas, imagem e perfil) estão em `ansible/roles/bilheteria/defaults/main.yml`. Para subir sem a programação fictícia, acrescente `-e bilheteria_perfil=`. Isso não apaga a programação que já foi criada.
 
-**Trocar a senha do banco:** mudar o cofre não basta. O PostgreSQL só lê a senha quando cria o volume pela primeira vez, então ela também precisa ser alterada dentro do banco.
+A programação fictícia cobre 30 dias e é renovada a cada execução do playbook. Se ele ficar um mês sem rodar, o site fica sem sessões até a próxima vez.
 
-**Volume criado por uma versão anterior deste playbook:** nele, o PostgreSQL aceita conexões por `localhost` sem conferir a senha. O playbook corrige isso só em volumes novos. Para corrigir um volume antigo sem perder dados:
+**Trocar uma senha do banco:** mude o valor com `ansible-vault edit ansible/group_vars/bilheteria/vault.yml` e rode o playbook. Ele altera a senha dentro do banco e, se for a da API, recria o container dela. Use aspas, uma linha só e nada de `${`; fora disso, o playbook recusa a senha antes de começar.
+
+Não troque a senha do dono na mesma execução que atualiza de uma versão sem `vault_api_senha`. A API antiga entra no banco como dono: se a migração falhar depois da troca, ela continua no ar, mas sem acesso ao banco. Atualize primeiro e troque a senha depois.
+
+### Acrescentar a senha da API ao cofre
+
+Só para quem já tinha um cofre com `vault_db_senha` e atualizou o código. Sem a senha nova, o playbook para antes de mexer nos containers. Na pasta do projeto:
 
 ```bash
-podman exec bilheteria-db sed -i '/^host/s/trust/scram-sha-256/' /var/lib/postgresql/18/docker/pg_hba.conf
-podman exec bilheteria-db psql -U bilheteria -c 'select pg_reload_conf()'
+cofre=ansible/group_vars/bilheteria/vault.yml
+aberto=$(ansible-vault decrypt --output - "$cofre") &&
+  printf '%s\nvault_api_senha: "%s"\n' "$aberto" "$(head -c 24 /dev/urandom | base64 -w0)" |
+  ansible-vault encrypt --output "$cofre"
+unset aberto
 ```
+
+A senha do cofre é pedida três vezes: uma para abrir e duas para fechar. Use a mesma. O conteúdo aberto fica só na memória do terminal, e nenhum valor aparece na tela.
+
+O playbook também corrige os volumes antigos, em que o PostgreSQL aceitava conexões por `localhost` sem conferir a senha.
 
 ## Como desenvolver
 
@@ -85,8 +99,15 @@ Requisitos: o banco no ar (comando acima), JDK 25 (`sudo dnf install java-25-ope
 API, na porta 18080 para não disputar a 8080 com o container:
 
 ```bash
+export DB_API_SENHA=$(podman secret inspect --showsecret --format '{{.SecretData}}' bilheteria_api_senha)
+SERVER_PORT=18080 ./mvnw spring-boot:run
+```
+
+A API não cria tabelas. Se você escreveu uma migração, aplique-a antes, como dono do banco. O comando termina sozinho:
+
+```bash
 export DB_SENHA=$(podman secret inspect --showsecret --format '{{.SecretData}}' bilheteria_db_senha)
-SERVER_PORT=18080 SPRING_PROFILES_ACTIVE=demo ./mvnw spring-boot:run
+SPRING_PROFILES_ACTIVE=migracao,demo ./mvnw spring-boot:run
 ```
 
 Telas, em outro terminal:
@@ -109,7 +130,7 @@ Os testes usam um banco separado. Crie-o uma vez:
 podman exec bilheteria-db createdb -U bilheteria bilheteria_teste
 ```
 
-Depois, com `DB_SENHA` definida como acima:
+Depois, com `DB_API_SENHA` e `DB_SENHA` definidas como acima (os testes preparam os dados como dono e exercitam a API com o papel dela):
 
 ```bash
 ./mvnw test
@@ -117,7 +138,7 @@ Depois, com `DB_SENHA` definida como acima:
 
 O que os testes cobrem e o que foi medido à parte está em [docs/testes.md](docs/testes.md).
 
-A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da API, constrói as telas, confere o Ansible com o `ansible-lint` e constrói a imagem.
+A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da API, constrói as telas, confere o Ansible com o `ansible-lint`, constrói a imagem e a testa em um banco vazio.
 
 ## Mapa das pastas
 
@@ -129,12 +150,16 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 | `src/test` | Testes da API, inclusive os de concorrência |
 | `web/` | Telas em React |
 | `Containerfile` | Receita da imagem: constrói as telas, depois a API |
-| `ansible/` | Instala os pacotes e sobe banco e API |
+| `ansible/` | Instala os pacotes, sobe o banco, migra e sobe a API |
 | `.github/workflows/ci.yml` | Verificações automáticas |
+| `AGENTS.md` | Regras, comandos e armadilhas para quem vai mexer |
+| `scripts/` | Verificação da imagem e da documentação |
 | `docs/` | Arquitetura, API, testes, design system e decisões |
 
 ## Documentação
 
+- [Por onde começar](docs/README.md)
+- [Como foi feito, inclusive o uso de IA](docs/como-foi-feito.md)
 - [Arquitetura](docs/arquitetura.md)
 - [API](docs/api.md)
 - [Testes](docs/testes.md)
@@ -148,13 +173,12 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 - **Sem login.** Quem tem o código do ingresso consegue vê-lo.
 - **Um cliente pode esgotar a sala.** O limite de seis lugares vale por compra, e nada impede várias compras seguidas.
 - **Sem limite de pedidos por cliente.** Um programa pode sobrecarregar a API.
-- **A API usa o usuário dono do banco, que é superusuário.** O próximo passo é um papel com menos privilégios, só para ler o catálogo e gravar reservas.
 - **Uma máquina só, sem HTTPS, e aberta apenas em `127.0.0.1`.**
 - **Sem backup do banco.**
 
 **Funcionamento:**
 
-- **Uma versão nova que não sobe derruba o site.** O playbook troca o container da API sem guardar o anterior. O site fica fora do ar até o erro ser corrigido e o playbook rodar de novo.
+- **Uma versão nova que não sobe derruba o site.** Se a migração falha, a API anterior continua; se a falha é ao iniciar a API nova, não. O playbook troca o container da API sem guardar o anterior. O site fica fora do ar até o erro ser corrigido e o playbook rodar de novo.
 - **Não volta sozinho depois de reiniciar a máquina.** É preciso rodar o playbook de novo.
 - **Sem reserva temporária.** Marcar um lugar no mapa não o segura; ele só é seu depois de confirmar.
 - **Sem pagamento e sem cancelamento.** Confirmar já grava a reserva, com o preço daquele momento.
