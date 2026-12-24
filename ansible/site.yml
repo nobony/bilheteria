@@ -1,0 +1,12 @@
+---
+- name: Preparar o servidor da bilheteria
+  hosts: bilheteria
+  become: true
+  tasks:
+    - name: Instalar os pacotes
+      ansible.builtin.dnf:
+        name:
+          - podman
+          - java-25-openjdk-headless
+          - ansible-collection-containers-podman
+        state: present
