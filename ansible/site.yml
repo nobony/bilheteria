@@ -18,6 +18,13 @@
       containers.podman.podman_volume:
         name: bilheteria-dados
         state: present
+        
+    - name: Guardar a senha do banco no Podman
+      containers.podman.podman_secret:
+        name: bilheteria_db_senha
+        data: "{{ vault_db_senha }}"
+        state: present
+      no_log: true
 
     - name: Rodar o PostgreSQL
       containers.podman.podman_container:
