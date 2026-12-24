@@ -1,0 +1,7 @@
+# Ignora tudo e libera só o que a imagem usa. Assim o cofre e o .git nunca entram.
+*
+!pom.xml
+!src
+!web
+web/node_modules
+web/dist

@@ -1,0 +1,310 @@
+.sessao {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  background: var(--tinta);
+}
+
+.sala {
+  min-width: 0;
+  padding: 36px 0 48px;
+  color: var(--papel);
+}
+
+.sala h1,
+.sala-dados,
+.legenda {
+  padding-inline: var(--margem);
+}
+
+.sala h1 {
+  font-size: clamp(2rem, 3.6vw, 3.25rem);
+  font-weight: 900;
+  font-stretch: var(--estreita);
+}
+
+.sala-dados {
+  margin-top: 10px;
+}
+
+.sala-dados a {
+  display: inline-block;
+  padding-block: 10px;
+}
+
+/* O mapa rola dentro da própria caixa; a página não. */
+.mapa-rolagem {
+  overflow-x: auto;
+  padding: 16px 16px 24px;
+}
+
+.mapa {
+  --lugar: 44px;
+  display: grid;
+  gap: 8px;
+  width: max-content;
+  margin: 0 auto;
+}
+
+.fileira {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.fileira-letra {
+  width: 26px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.mapa-teatro .fileira-letra {
+  transform: translateY(-46px);
+}
+
+.lugar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--lugar, 36px);
+  height: var(--lugar, 36px);
+  padding: 0;
+  border: 0;
+  border-radius: 12px 12px 3px 3px;
+  font-size: 1rem;
+  font-weight: 700;
+  font-stretch: var(--media);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.depois-do-corredor {
+  margin-left: 40px;
+}
+
+.lugar-livre {
+  background: var(--papel);
+  color: var(--tinta);
+}
+
+button.lugar-livre:hover {
+  background: var(--cinza);
+  box-shadow: inset 0 -8px 0 var(--vermelho);
+}
+
+/* Escolhido: vermelho, contorno branco e um "assento" marcado embaixo. */
+.lugar-escolhido {
+  border: 3px solid var(--papel);
+  background: var(--vermelho);
+  color: var(--papel);
+  font-size: 1.1875rem;
+  font-weight: 900;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+}
+
+/* Ocupado: vazado, sem número, com um risco. */
+.lugar-ocupado {
+  border: 2px solid #7d7576;
+  background: linear-gradient(135deg, transparent 47%, #7d7576 47% 53%, transparent 53%);
+  color: transparent;
+  cursor: not-allowed;
+}
+
+.lugar:focus-visible {
+  outline: 3px solid var(--papel);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+.mapa-tela {
+  width: 84%;
+  margin: 0 auto 32px;
+  color: var(--tinta);
+  text-align: center;
+}
+
+.mapa-tela p {
+  padding: 16px 0 26px;
+  background: var(--papel);
+  clip-path: polygon(0 0, 100% 0, 94% 100%, 6% 100%);
+  font-size: 1.25rem;
+  font-weight: 850;
+  font-stretch: var(--larga);
+}
+
+.mapa-palco {
+  position: relative;
+  width: 600px; /* quatro gomos inteiros da sanefa */
+  margin: 0 auto 64px;
+  overflow: hidden;
+  border-bottom: 10px solid var(--papel);
+  background: var(--vinho);
+  text-align: center;
+}
+
+.mapa-palco p {
+  padding: 0 0 10px;
+  font-size: 1.25rem;
+  font-weight: 850;
+  font-stretch: var(--larga);
+}
+
+.legenda {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 28px;
+}
+
+.legenda li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.legenda .lugar {
+  cursor: default;
+}
+
+.mapa-parado {
+  margin-top: 16px;
+  padding-inline: var(--margem);
+  text-align: center;
+}
+
+/* Canhoto: o ingresso sendo preenchido */
+.canhoto {
+  position: sticky;
+  top: 24px;
+  margin: 36px var(--margem) 48px 0;
+  padding: 26px 26px 22px;
+  background: var(--papel);
+  color: var(--tinta);
+  /* Borda de cima picotada */
+  mask: radial-gradient(circle 6px at 50% 0, transparent 97%, #000) 0 0 / 20px 100% round;
+}
+
+.canhoto h2 {
+  font-size: 1.75rem;
+  font-stretch: var(--larga);
+}
+
+.canhoto-lugares {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 18px;
+  min-height: 116px;
+  margin: 14px 0;
+  padding: 8px 0;
+  border-block: 3px dashed var(--tinta);
+}
+
+.canhoto-lugares strong {
+  color: var(--vermelho);
+  font-size: 3rem;
+  font-weight: 900;
+  font-stretch: var(--estreita);
+  line-height: 1;
+}
+
+.canhoto dl div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.canhoto dd {
+  font-size: 2rem;
+  font-weight: 850;
+  font-stretch: var(--media);
+}
+
+.canhoto label {
+  display: block;
+  margin-top: 14px;
+  font-weight: 700;
+}
+
+.canhoto input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid var(--tinta);
+  border-radius: 0;
+  background: none;
+  font-size: 1.25rem;
+}
+
+.canhoto input:focus-visible {
+  outline: none;
+  border-bottom-color: var(--vermelho);
+  box-shadow: 0 3px 0 var(--vermelho);
+}
+
+.canhoto-mensagem {
+  margin: 14px 0;
+  font-weight: 650;
+}
+
+.canhoto-mensagem:not(:empty) {
+  padding: 12px 14px;
+  background: var(--tinta);
+  color: var(--papel);
+}
+
+.canhoto .botao {
+  width: 100%;
+}
+
+.canhoto-nota {
+  margin-top: 12px;
+  color: var(--cinza-texto);
+  font-size: 0.9375rem;
+}
+
+.barra-celular {
+  display: none;
+}
+
+@media (min-width: 1100px) {
+  .mapa {
+    --lugar: clamp(36px, 2.9vw, 44px);
+  }
+}
+
+@media (max-width: 1099px) {
+  .sessao {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .canhoto {
+    position: static;
+    width: min(100% - 32px, 480px);
+    margin: 0 auto 88px;
+    scroll-margin-top: 16px;
+  }
+
+  .barra-celular {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 56px;
+    padding: 8px 16px;
+    background: var(--vermelho);
+    color: var(--papel);
+    font-weight: 800;
+    text-decoration: none;
+  }
+
+  .barra-celular span:last-child {
+    text-decoration: underline;
+  }
+}

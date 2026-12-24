@@ -7,12 +7,14 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,23 +34,75 @@ class ReservaConcorrenteTest {
     @Value("${local.server.port}")
     int porta;
 
+    DadosDeTeste dados;
+    List<Long> assentos;
+    long sessao;
+
+    @BeforeEach
+    void preparar() {
+        dados = new DadosDeTeste(jdbc);
+        long sala = dados.novaSala();
+        assentos = dados.novosAssentos(sala, 8);
+        sessao = dados.novaSessao(sala, "1 day");
+    }
+
     @Test
     void pedidosSimultaneosGeramUmaUnicaReserva() throws Exception {
-        long evento = inserir("insert into evento (nome) values (?) returning id", "Show");
-        long sala = inserir("insert into sala (nome) values (?) returning id", "Sala " + UUID.randomUUID());
-        long assento = inserir("insert into assento (sala_id, nome) values (?, ?) returning id", sala, "A10");
-        long sessao = inserir(
-                "insert into sessao (evento_id, sala_id, horario) values (?, ?, now()) returning id", evento, sala);
+        List<String> corpos = new ArrayList<>();
+        for (int i = 0; i < PEDIDOS; i++) {
+            corpos.add(corpo(UUID.randomUUID(), assentos.subList(0, 1)));
+        }
 
-        // As threads esperam na largada e são soltas juntas.
+        List<Integer> respostas = enviarJuntos(corpos);
+
+        assertThat(respostas).filteredOn(status -> status == 201).hasSize(1);
+        assertThat(respostas).filteredOn(status -> status == 409).hasSize(PEDIDOS - 1);
+        assertThat(lugaresVendidos()).isEqualTo(1);
+    }
+
+    @Test
+    void comprasComLugaresEmComumSaoInteirasOuRecusadas() throws Exception {
+        // Cada pedido quer 3 dos 8 lugares, sorteados e fora de ordem.
+        List<String> corpos = new ArrayList<>();
+        for (int i = 0; i < PEDIDOS; i++) {
+            List<Long> sorteados = new ArrayList<>(assentos);
+            Collections.shuffle(sorteados);
+            corpos.add(corpo(UUID.randomUUID(), sorteados.subList(0, 3)));
+        }
+
+        List<Integer> respostas = enviarJuntos(corpos);
+
+        assertThat(respostas).containsOnly(201, 409);
+        long aceitas = respostas.stream().filter(status -> status == 201).count();
+        assertThat(lugaresVendidos()).isEqualTo(aceitas * 3);
+        assertThat(dados.contar("select count(distinct assento_id) from reserva where sessao_id = ?", sessao))
+                .isEqualTo(aceitas * 3);
+        assertThat(dados.contar("select count(distinct codigo) from reserva where sessao_id = ?", sessao))
+                .isEqualTo(aceitas);
+    }
+
+    @Test
+    void mesmoCodigoEnviadoJuntoViraUmaCompraSo() throws Exception {
+        UUID codigo = UUID.randomUUID();
+        // Lugares diferentes: a restrição única não ajudaria, quem segura é a fila por código.
+        List<String> corpos = assentos.stream().map(assento -> corpo(codigo, List.of(assento))).toList();
+
+        assertThat(enviarJuntos(corpos)).containsOnly(201);
+        assertThat(lugaresVendidos()).isEqualTo(1);
+    }
+
+    /** As threads esperam na largada e são soltas juntas. */
+    private List<Integer> enviarJuntos(List<String> corpos) throws Exception {
         CountDownLatch largada = new CountDownLatch(1);
         List<Integer> respostas = new ArrayList<>();
-
         try (var http = HttpClient.newHttpClient();
-                var threads = Executors.newFixedThreadPool(PEDIDOS)) {
+                var threads = Executors.newFixedThreadPool(corpos.size())) {
             List<Future<Integer>> pedidos = new ArrayList<>();
-            for (int i = 0; i < PEDIDOS; i++) {
-                HttpRequest pedido = pedidoDeReserva(sessao, assento, "Cliente " + i);
+            for (String corpo : corpos) {
+                HttpRequest pedido = HttpRequest.newBuilder(URI.create("http://localhost:" + porta + "/reservas"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(corpo))
+                        .build();
                 pedidos.add(threads.submit(() -> {
                     largada.await();
                     return http.send(pedido, HttpResponse.BodyHandlers.discarding()).statusCode();
@@ -59,28 +113,16 @@ class ReservaConcorrenteTest {
                 respostas.add(pedido.get());
             }
         }
-
-        assertThat(respostas).filteredOn(status -> status == 201).hasSize(1);
-        assertThat(respostas).filteredOn(status -> status == 409).hasSize(PEDIDOS - 1);
-
-        long gravadas = jdbc.sql("select count(*) from reserva where sessao_id = ? and assento_id = ?")
-                .params(sessao, assento)
-                .query(Long.class)
-                .single();
-        assertThat(gravadas).isEqualTo(1);
+        return respostas;
     }
 
-    private HttpRequest pedidoDeReserva(long sessao, long assento, String cliente) {
-        String corpo = """
-                {"sessaoId": %d, "assentoId": %d, "nomeCliente": "%s"}
-                """.formatted(sessao, assento, cliente);
-        return HttpRequest.newBuilder(URI.create("http://localhost:" + porta + "/reservas"))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(corpo))
-                .build();
+    private String corpo(UUID codigo, List<Long> lugares) {
+        return """
+                {"codigo": "%s", "sessaoId": %d, "assentoIds": %s, "nomeCliente": "Ana"}
+                """.formatted(codigo, sessao, lugares);
     }
 
-    private long inserir(String sql, Object... valores) {
-        return jdbc.sql(sql).params(valores).query(Long.class).single();
+    private long lugaresVendidos() {
+        return dados.contar("select count(*) from reserva where sessao_id = ?", sessao);
     }
 }

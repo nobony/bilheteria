@@ -1,0 +1,311 @@
+.balcao {
+  flex: 1;
+  padding: 40px var(--margem) 72px;
+  background: var(--vermelho);
+  color: var(--papel);
+}
+
+.ingresso {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) 290px;
+  max-width: 1160px;
+  margin: 0 auto;
+  background: var(--papel);
+  color: var(--tinta);
+  /* Laterais picotadas: meias-luas recortadas de cada lado */
+  mask:
+    radial-gradient(circle 7px at 0 50%, transparent 97%, #000) 0 0 / 51% 24px repeat-y,
+    radial-gradient(circle 7px at 100% 50%, transparent 97%, #000) 100% 0 / 51% 24px repeat-y;
+}
+
+.ingresso-arte {
+  background: var(--tinta);
+}
+
+.ingresso-corpo {
+  display: flex;
+  flex-direction: column;
+  padding: 28px 32px;
+}
+
+.ingresso-quando {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 18px 0 14px;
+  font-size: 2.125rem;
+  font-weight: 800;
+  font-stretch: var(--media);
+  line-height: 1.1;
+}
+
+.ingresso-corpo h1 {
+  font-size: 2.5rem;
+  font-weight: 900;
+  font-stretch: var(--estreita);
+}
+
+.ingresso-sala {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 1.25rem;
+}
+
+.ingresso-quando strong {
+  font-size: 8.5rem;
+  font-weight: 900;
+  font-stretch: var(--estreita);
+  line-height: 1;
+}
+
+.ingresso-nome {
+  margin-top: auto;
+  padding-top: 20px;
+  font-size: 1.375rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.ingresso-canhoto {
+  display: flex;
+  flex-direction: column;
+  padding: 28px 30px 24px 26px;
+  border-left: 4px dotted var(--tinta);
+}
+
+.ingresso-canhoto h2 {
+  font-size: 1.25rem;
+}
+
+.ingresso-assentos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  margin: 8px 0 auto;
+  color: var(--vermelho);
+}
+
+.ingresso-assentos strong {
+  font-size: 6.5rem;
+  font-weight: 900;
+  font-stretch: var(--estreita);
+  line-height: 0.95;
+}
+
+.ingresso-assentos.muitos strong {
+  font-size: 3.75rem;
+}
+
+.ingresso-codigo {
+  margin-top: 12px;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.balcao-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  max-width: 1160px;
+  margin: 32px auto 0;
+  font-weight: 700;
+}
+
+.balcao-acoes .botao {
+  background: var(--tinta);
+}
+
+.balcao-acoes .botao:hover {
+  background: var(--papel);
+  color: var(--tinta);
+}
+
+.balcao-acoes a {
+  padding-block: 10px;
+}
+
+/* Meus ingressos */
+.gaveta {
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 48px var(--margem) 80px;
+}
+
+.gaveta h1 {
+  font-size: clamp(2.5rem, 7vw, 5rem);
+  font-weight: 900;
+  font-stretch: var(--estreita);
+}
+
+.gaveta > p {
+  max-width: 62ch;
+  margin: 16px 0 32px;
+}
+
+.gaveta li + li {
+  margin-top: 12px;
+}
+
+.guardado {
+  display: grid;
+  grid-template-columns: 12rem 1fr auto;
+  align-items: center;
+  gap: 8px 28px;
+  min-height: 96px;
+  padding: 14px 32px;
+  background: var(--vermelho);
+  color: var(--papel);
+  text-decoration: none;
+  mask:
+    radial-gradient(circle 6px at 0 50%, transparent 97%, #000) 0 0 / 51% 16px repeat-y,
+    radial-gradient(circle 6px at 100% 50%, transparent 97%, #000) 100% 0 / 51% 16px repeat-y;
+}
+
+a.guardado:hover {
+  background: var(--tinta);
+}
+
+a.guardado:focus-visible {
+  outline-color: var(--papel);
+  outline-offset: -12px;
+}
+
+.guardado-quando strong {
+  display: block;
+  font-size: 2.25rem;
+  font-weight: 900;
+  font-stretch: var(--estreita);
+  line-height: 1;
+}
+
+.guardado-evento {
+  font-size: 1.5rem;
+  font-weight: 850;
+  font-stretch: var(--media);
+  line-height: 1.1;
+}
+
+.guardado-lugares {
+  font-size: 1.5rem;
+  font-weight: 900;
+  font-stretch: var(--estreita);
+}
+
+.guardado-erro {
+  background: var(--cinza);
+  color: var(--tinta);
+}
+
+.guardado-codigo {
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1099px) {
+  .ingresso {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .ingresso-quando strong {
+    font-size: 6rem;
+  }
+
+  .ingresso-canhoto {
+    grid-column: 1 / -1;
+    border-top: 4px dotted var(--tinta);
+    border-left: 0;
+  }
+
+  .ingresso-assentos {
+    margin-bottom: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .ingresso {
+    grid-template-columns: 1fr;
+  }
+
+  /* No celular, os dados vêm antes do cartaz. */
+  .ingresso-arte {
+    order: 1;
+  }
+
+  .ingresso-corpo {
+    padding-inline: 26px;
+  }
+
+  .ingresso-quando {
+    gap: 14px;
+    font-size: 1.5rem;
+  }
+
+  .ingresso-quando strong {
+    font-size: 5rem;
+  }
+
+  .guardado {
+    grid-template-columns: 1fr;
+    padding-block: 20px;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+@media print {
+  .topo,
+  .rodape,
+  .balcao-acoes,
+  .pular {
+    display: none;
+  }
+
+  .balcao {
+    padding: 0;
+    background: none;
+  }
+
+  /* No papel, o ingresso vira um retângulo com linha de corte. */
+  .ingresso {
+    grid-template-columns: 52mm minmax(0, 1fr) 50mm;
+    border: 1px solid var(--tinta);
+    mask: none;
+    break-inside: avoid;
+    print-color-adjust: exact;
+  }
+
+  .ingresso-corpo,
+  .ingresso-canhoto {
+    padding: 6mm;
+  }
+
+  .ingresso-quando {
+    font-size: 1.25rem;
+  }
+
+  .ingresso-quando strong {
+    font-size: 4rem;
+  }
+
+  .ingresso-canhoto {
+    grid-column: auto;
+    border-top: 0;
+    border-left: 4px dotted var(--tinta);
+  }
+
+  .ingresso-arte {
+    order: 0;
+  }
+
+  .ingresso-assentos strong,
+  .ingresso-assentos.muitos strong {
+    font-size: 2.75rem;
+  }
+}

@@ -1,0 +1,67 @@
+---
+- name: Criar o volume dos dados
+  containers.podman.podman_volume:
+    name: "{{ bilheteria_volume }}"
+    state: present
+
+- name: Guardar a senha do banco no Podman
+  containers.podman.podman_secret:
+    name: "{{ bilheteria_segredo }}"
+    data: "{{ vault_db_senha }}"
+    state: present
+  no_log: true
+
+- name: Criar o pod
+  containers.podman.podman_pod:
+    name: "{{ bilheteria_pod }}"
+    state: started
+    ports:
+      - "127.0.0.1:{{ bilheteria_db_porta }}:5432"
+      - "127.0.0.1:{{ bilheteria_api_porta }}:8080"
+
+- name: Rodar o PostgreSQL
+  containers.podman.podman_container:
+    name: "{{ bilheteria_db_container }}"
+    pod: "{{ bilheteria_pod }}"
+    image: "{{ bilheteria_db_imagem }}"
+    state: started
+    restart_policy: on-failure
+    secrets:
+      - "{{ bilheteria_segredo }}"
+    env:
+      POSTGRES_USER: bilheteria
+      POSTGRES_PASSWORD_FILE: "/run/secrets/{{ bilheteria_segredo }}"
+      # Exige a senha também em conexões por localhost, que é como a API chega ao banco dentro do pod.
+      # O PostgreSQL só lê isto ao criar o volume; um volume que já existe continua como estava.
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      - "{{ bilheteria_volume }}:/var/lib/postgresql"
+
+- name: Construir a imagem da API
+  containers.podman.podman_image:
+    name: "{{ bilheteria_api_imagem }}"
+    path: "{{ bilheteria_projeto }}"
+    state: build
+    force: true
+  register: bilheteria_imagem
+
+- name: Rodar a API
+  containers.podman.podman_container:
+    name: "{{ bilheteria_api_container }}"
+    pod: "{{ bilheteria_pod }}"
+    image: "{{ bilheteria_api_imagem }}:latest"
+    state: started
+    recreate: "{{ bilheteria_imagem.changed }}"
+    restart_policy: on-failure
+    env:
+      SPRING_PROFILES_ACTIVE: "{{ bilheteria_perfil }}"
+    secrets:
+      - "{{ bilheteria_segredo }},type=env,target=DB_SENHA"
+
+- name: Esperar a API responder
+  ansible.builtin.uri:
+    url: "http://localhost:{{ bilheteria_api_porta }}/actuator/health"
+  register: bilheteria_saude
+  until: bilheteria_saude.status == 200
+  retries: 30
+  delay: 2

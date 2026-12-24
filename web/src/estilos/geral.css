@@ -1,0 +1,267 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--papel);
+  color: var(--tinta);
+  font: 400 1.0625rem/1.5 'Archivo Variable', 'Arial Narrow', Arial, sans-serif;
+}
+
+#raiz {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+h1, h2, h3, p, ul, ol, dl, dd {
+  margin: 0;
+  padding: 0;
+}
+
+h1, h2, h3 {
+  font-weight: 850;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+ul, ol {
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+button, input {
+  font: inherit;
+  color: inherit;
+}
+
+/* Anel duplo: aparece tanto sobre o branco quanto sobre o vermelho e o preto. */
+:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 8px var(--papel);
+}
+
+/* O main só recebe foco por código, na troca de tela. */
+main:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pular {
+  position: absolute;
+  z-index: 10;
+  top: -100px;
+  left: 8px;
+  padding: 12px 16px;
+  background: var(--papel);
+}
+
+.pular:focus {
+  top: 8px;
+}
+
+.lambe,
+.lambe svg {
+  display: block;
+  width: 100%;
+}
+
+.cartaz {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Topo e rodapé */
+.topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 60px;
+  padding: 0 var(--margem);
+  background: var(--vermelho);
+  color: var(--papel);
+}
+
+.topo-marca {
+  font-size: 1.5rem;
+  font-weight: 900;
+  font-stretch: var(--larga);
+  text-decoration: none;
+}
+
+.topo nav {
+  display: flex;
+  gap: clamp(14px, 3vw, 32px);
+  margin-left: auto;
+}
+
+.topo nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  font-stretch: var(--media);
+  text-decoration: none;
+}
+
+.topo nav a:hover,
+.topo nav a[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+}
+
+@media (max-width: 420px) {
+  .topo-marca {
+    font-size: 1.125rem;
+  }
+}
+
+.rodape {
+  padding: 28px var(--margem);
+  background: var(--tinta);
+  color: var(--papel);
+}
+
+.rodape p {
+  max-width: 62ch;
+}
+
+/* Botões */
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 24px;
+  border: 0;
+  background: var(--vermelho);
+  color: var(--papel);
+  font-size: 1.125rem;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.botao:hover {
+  background: var(--tinta);
+}
+
+.botao:disabled {
+  background: var(--cinza-texto);
+  cursor: progress;
+}
+
+.botao-texto {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Classificação indicativa */
+.classificacao {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  background: #00a651;
+  color: var(--tinta);
+  font-size: 1.25rem;
+  font-weight: 900;
+  font-stretch: var(--media);
+  line-height: 1;
+}
+
+.classificacao-10 { background: #1ba0e2; }
+.classificacao-12 { background: #fdc500; }
+.classificacao-14 { background: #f58220; }
+.classificacao-16 { background: #db0a13; color: var(--papel); }
+.classificacao-18 { background: #000000; color: var(--papel); }
+
+/* Tecido */
+.sanefa {
+  display: block;
+  width: 100%;
+  height: 110px;
+}
+
+/* Carregando: cortina fechada, em dobras chapadas */
+.carregando {
+  flex: 1;
+  min-height: 70vh;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--vermelho) 0 64px,
+    var(--vinho) 64px 84px,
+    var(--vermelho) 84px 100px,
+    var(--vinho) 100px 106px
+  );
+  color: var(--papel);
+  text-align: center;
+}
+
+.carregando p {
+  display: inline-block;
+  margin-top: 16vh;
+  padding: 12px 24px;
+  background: var(--papel);
+  color: var(--tinta);
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-stretch: var(--media);
+}
+
+/* Avisos de tela inteira */
+.aviso {
+  display: grid;
+  width: 100%;
+  gap: 32px;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 48px var(--margem) 72px;
+}
+
+.aviso-texto {
+  display: grid;
+  gap: 20px;
+  justify-items: start;
+  font-size: 1.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

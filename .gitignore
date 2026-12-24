@@ -31,3 +31,11 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Segredos ###
+.env
+.env.*
+.vault_pass*
+*.pem
+*.key
+id_*

@@ -1,0 +1,249 @@
+/* Fachada e letreiro */
+.fachada {
+  padding: 0 var(--margem);
+  background: var(--vermelho);
+  color: var(--papel);
+}
+
+.fachada h1 {
+  max-width: 1180px;
+  margin: 0 auto 18px;
+}
+
+/* A moldura preta com lâmpadas. "round" ajusta o espaço para caber um número inteiro delas. */
+.letreiro {
+  position: relative;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 26px;
+  background: var(--tinta);
+}
+
+.letreiro::before,
+.letreiro::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, var(--lampada) 0 6px, transparent 6.5px) 0 0 / 26px 26px round;
+}
+
+/* Ao abrir a página, as lâmpadas piscam por três segundos e ficam acesas. */
+.letreiro::after {
+  background: radial-gradient(circle, #6b5210 0 6px, transparent 6.5px) 0 0 / 52px 26px round;
+  opacity: 0;
+  animation: piscar 0.6s steps(1) 5;
+}
+
+@keyframes piscar {
+  50% { opacity: 1; }
+}
+
+.letreiro ul {
+  position: relative;
+  z-index: 1;
+  background: var(--papel);
+}
+
+.letreiro li {
+  border-bottom: 3px solid var(--tinta);
+  box-shadow: inset 0 -4px 0 var(--papel), inset 0 -6px 0 var(--cinza);
+}
+
+.letreiro li:last-child {
+  border-bottom: 0;
+}
+
+.letreiro a,
+.letreiro-vazio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 24px;
+  min-height: 62px;
+  padding: 8px 18px 10px;
+  color: var(--tinta);
+  text-decoration: none;
+}
+
+.letreiro a:hover {
+  background: var(--vermelho);
+  color: var(--papel);
+}
+
+.letreiro a:focus-visible {
+  outline-offset: -5px;
+  box-shadow: none;
+}
+
+.letreiro a:hover:focus-visible {
+  outline-color: var(--papel);
+}
+
+.letras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.32em;
+  font-size: clamp(1.4rem, 3.4vw, 2.7rem);
+  font-weight: 750;
+  font-stretch: var(--estreita);
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.letras:last-child {
+  margin-left: auto;
+}
+
+.palavra {
+  display: inline-flex;
+  gap: 0.045em;
+}
+
+.palavra span:nth-child(5n + 2) { transform: rotate(-1.5deg); }
+.palavra span:nth-child(4n + 3) { transform: translateY(0.025em); }
+.palavra span:nth-child(7n + 5) { transform: rotate(1.8deg); }
+
+/* Parte de baixo da marquise, vista por quem está na calçada. */
+.marquise {
+  max-width: 1180px;
+  height: 40px;
+  margin: 0 auto;
+  background:
+    radial-gradient(ellipse 13px 6px, var(--lampada) 96%, transparent) 0 0 / 72px 20px round,
+    var(--vinho);
+  clip-path: polygon(0 0, 100% 0, 95% 100%, 5% 100%);
+}
+
+/* Cinema: cartazes colados na parede branca */
+.faixa-cinema {
+  padding: 56px var(--margem) 88px;
+}
+
+.faixa-cinema h2,
+.parede {
+  max-width: 1320px;
+  margin: 0 auto;
+}
+
+.parede {
+  display: grid;
+  grid-template-columns: 5fr 4fr 4fr;
+  gap: 40px clamp(20px, 3vw, 44px);
+  align-items: start;
+  margin-top: 28px;
+}
+
+.parede a,
+.palco a {
+  display: block;
+  text-decoration: none;
+}
+
+.parede .cartaz {
+  outline: 1px solid var(--tinta);
+}
+
+.parede h3,
+.palco h3 {
+  margin: 16px 0 6px;
+  font-size: 1.5rem;
+  font-stretch: var(--media);
+}
+
+.parede li:first-child h3 {
+  font-size: 2rem;
+}
+
+.parede a:hover h3,
+.palco a:hover h3 {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+}
+
+/* Teatro: palco entre os panos da cortina */
+.faixa-teatro {
+  position: relative;
+  overflow: hidden;
+  padding: 0 clamp(40px, 16vw, 230px) 0;
+  background: var(--tinta);
+  color: var(--papel);
+}
+
+.faixa-teatro .sanefa {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+}
+
+.pano {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  width: clamp(60px, 17vw, 260px);
+  height: 100%;
+}
+
+.pano-esquerdo {
+  left: 0;
+}
+
+.pano-direito {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.faixa-teatro h2 {
+  max-width: 640px;
+  margin: 0 auto;
+  padding-top: 132px;
+}
+
+.palco {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 40px clamp(20px, 3vw, 44px);
+  align-items: end;
+  max-width: 1080px;
+  margin: 36px auto 0;
+  padding-bottom: 48px;
+}
+
+/* Tábuas do piso: começam atrás do pé dos cartazes. */
+.palco::before {
+  content: '';
+  position: absolute;
+  inset: auto -100vw 0;
+  height: 190px;
+  border-top: 6px solid var(--papel);
+  background: repeating-linear-gradient(90deg, var(--vinho) 0 116px, #5f070d 116px 119px);
+}
+
+.palco li {
+  position: relative;
+}
+
+@media (max-width: 760px) {
+  .parede,
+  .palco {
+    grid-template-columns: 1fr;
+  }
+
+  .faixa-cinema {
+    padding-block: 36px 56px;
+  }
+
+  .letreiro {
+    padding: 20px;
+  }
+
+  .letreiro::before { background-size: 20px 20px; }
+  .letreiro::after { background-size: 40px 20px; }
+
+  .letreiro a,
+  .letreiro-vazio {
+    padding-inline: 10px;
+  }
+}

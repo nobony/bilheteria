@@ -1,0 +1,17 @@
+:root {
+  color-scheme: light;
+
+  --papel: #ffffff;
+  --vermelho: #d5151b;
+  --vinho: #7a0a12;
+  --tinta: #161213;
+  --cinza: #e8e6e6;
+  --cinza-texto: #5c5556;
+  --lampada: #ffc52e; /* só em lâmpadas e luz */
+
+  --margem: clamp(16px, 4vw, 56px);
+
+  --estreita: 62%;
+  --media: 85%;
+  --larga: 125%;
+}

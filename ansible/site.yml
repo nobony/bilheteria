@@ -2,75 +2,12 @@
 - name: Preparar o servidor da bilheteria
   hosts: bilheteria
   become: true
-  tasks:
-    - name: Instalar os pacotes
-      ansible.builtin.dnf:
-        name:
-          - podman
-          - java-25-openjdk-headless
-          - ansible-collection-containers-podman
-        state: present
+  tags: servidor
+  roles:
+    - servidor
 
 - name: Subir a bilheteria
   hosts: bilheteria
-  tasks:
-    - name: Criar o volume dos dados
-      containers.podman.podman_volume:
-        name: bilheteria-dados
-        state: present
-
-    - name: Guardar a senha do banco no Podman
-      containers.podman.podman_secret:
-        name: bilheteria_db_senha
-        data: "{{ vault_db_senha }}"
-        state: present
-      no_log: true
-
-    - name: Criar o pod
-      containers.podman.podman_pod:
-        name: bilheteria
-        state: started
-        ports:
-          - "127.0.0.1:5432:5432"
-          - "127.0.0.1:8080:8080"
-
-    - name: Rodar o PostgreSQL
-      containers.podman.podman_container:
-        name: bilheteria-db
-        pod: bilheteria
-        image: docker.io/library/postgres:18
-        state: started
-        secrets:
-          - bilheteria_db_senha
-        env:
-          POSTGRES_USER: bilheteria
-          POSTGRES_PASSWORD_FILE: /run/secrets/bilheteria_db_senha
-        volumes:
-          - bilheteria-dados:/var/lib/postgresql
-
-    - name: Construir a imagem da API
-      containers.podman.podman_image:
-        name: localhost/bilheteria-api
-        path: "{{ playbook_dir }}/.."
-        state: build
-        force: true
-      register: imagem
-
-    - name: Rodar a API
-      containers.podman.podman_container:
-        name: bilheteria-api
-        pod: bilheteria
-        image: localhost/bilheteria-api:latest
-        state: started
-        recreate: "{{ imagem.changed }}"
-        restart_policy: on-failure
-        secrets:
-          - bilheteria_db_senha,type=env,target=DB_SENHA
-
-    - name: Esperar a API responder
-      ansible.builtin.uri:
-        url: http://localhost:8080/actuator/health
-      register: saude
-      until: saude.status == 200
-      retries: 30
-      delay: 2
+  tags: bilheteria
+  roles:
+    - bilheteria

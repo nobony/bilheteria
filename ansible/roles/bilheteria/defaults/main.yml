@@ -1,0 +1,20 @@
+---
+# Valores padrão. Para trocar algum: ansible-playbook ... -e bilheteria_api_porta=9090
+
+bilheteria_pod: bilheteria
+bilheteria_volume: bilheteria-dados
+bilheteria_segredo: bilheteria_db_senha
+
+bilheteria_db_container: bilheteria-db
+bilheteria_db_imagem: docker.io/library/postgres:18
+bilheteria_db_porta: 5432
+
+bilheteria_api_container: bilheteria-api
+bilheteria_api_imagem: localhost/bilheteria-api
+bilheteria_api_porta: 8080
+
+# O perfil "demo" cria a programação fictícia. Deixe vazio para subir sem ela.
+bilheteria_perfil: demo
+
+# Pasta onde está o Containerfile.
+bilheteria_projeto: "{{ playbook_dir }}/.."

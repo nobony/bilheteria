@@ -1,0 +1,149 @@
+.evento {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+}
+
+.evento-parede {
+  padding: 24px var(--margem) 56px;
+  background: var(--vermelho);
+}
+
+.evento-parede .cartaz {
+  position: sticky;
+  top: 24px;
+  width: min(100%, calc((100vh - 48px) * 0.75));
+  margin: 0 auto;
+  background: var(--papel);
+  border: 12px solid var(--papel); /* a margem branca do papel */
+}
+
+.evento-texto {
+  max-width: 760px;
+  padding: 48px var(--margem) 80px;
+}
+
+.evento-texto h1 {
+  font-size: clamp(2.5rem, 5.2vw, 4.75rem);
+  font-weight: 900;
+  font-stretch: var(--estreita);
+  line-height: 0.95;
+}
+
+.evento-sinopse {
+  max-width: 48ch;
+  margin-top: 24px;
+  font-size: 1.3125rem;
+}
+
+.evento-ficha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 24px;
+  font-weight: 600;
+}
+
+.evento-texto h2 {
+  margin-top: 56px;
+  font-size: 2rem;
+  font-stretch: var(--larga);
+}
+
+.dias {
+  margin-top: 16px;
+  border-top: 6px solid var(--tinta);
+}
+
+.dias > li {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  border-bottom: 2px solid var(--tinta);
+}
+
+.dias h3 {
+  padding-block: 18px 14px;
+  font-size: 1.75rem;
+  font-stretch: var(--estreita);
+}
+
+.dias h3::first-letter {
+  text-transform: uppercase;
+}
+
+.dias small {
+  display: block;
+  margin-top: 6px;
+  color: var(--cinza-texto);
+  font-size: 1rem;
+  font-weight: 500;
+  font-stretch: 100%;
+}
+
+.dias li li + li {
+  border-top: 1px solid var(--cinza);
+}
+
+.horario {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr auto;
+  align-items: baseline;
+  gap: 0 16px;
+  padding: 12px;
+  text-decoration: none;
+}
+
+.horario strong {
+  font-size: 2.25rem;
+  font-weight: 850;
+  font-stretch: var(--estreita);
+  line-height: 1.1;
+}
+
+.horario em {
+  grid-column: 2 / -1;
+  color: var(--vermelho);
+  font-style: normal;
+  font-weight: 700;
+}
+
+.horario:hover,
+.horario:hover em {
+  background: var(--vermelho);
+  color: var(--papel);
+}
+
+@media (max-width: 860px) {
+  .evento {
+    grid-template-columns: 1fr;
+  }
+
+  .evento-parede {
+    padding-bottom: 32px;
+  }
+
+  .evento-parede .cartaz {
+    position: static;
+    width: min(100%, 420px);
+  }
+
+  .evento-texto {
+    padding-top: 32px;
+  }
+
+  .dias > li {
+    grid-template-columns: 1fr;
+    padding-bottom: 8px;
+  }
+
+  .dias small {
+    display: inline;
+    margin-left: 6px;
+  }
+
+  .horario {
+    grid-template-columns: 5.5rem 1fr auto;
+    padding-inline: 0;
+  }
+}

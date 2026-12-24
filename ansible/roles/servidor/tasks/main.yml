@@ -1,0 +1,7 @@
+---
+- name: Instalar os pacotes
+  ansible.builtin.dnf:
+    name:
+      - podman
+      - ansible-collection-containers-podman
+    state: present
