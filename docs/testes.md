@@ -18,7 +18,12 @@ Roda com `./mvnw test` e na CI, a cada push na `main` e em cada pull request.
 | `LoginTest` | Com servidor, cookies e banco de verdade: cadastro, login certo e errado, logout que também derruba o cookie copiado, código que muda a cada login, e-mail repetido (com maiúsculas e simultâneo), senha fora da regra e fora dos logs, CSRF ausente, acesso vencido, cookie inventado, objeto Java estranho ou de outro tipo no lugar do acesso, o limite do acesso forjado por uma API invadida, visitante que não ocupa o banco e `/admin` só para administrador |
 | `LoginEmSituacaoRaraTest` | `COOKIE_SEGURO` marca os dois cookies, e o login com o banco fora do ar responde `503`, e não "senha errada" |
 | `PermissoesDaApiTest` | O papel da API consegue ler o catálogo e reservar (e, em `reserva_temporaria`, só muda o dono e o prazo), e é recusado ao alterar reservas e pagamentos (fora as datas de cancelamento e estorno, que não se desfazem), apagar qualquer coisa do catálogo, mudar o horário ou a sala de uma sessão, cancelar uma sessão com ingresso válido, sobrepor sessões, publicar ao criar, criar tabela, criar ou promover administrador, trocar senha, ler o histórico do Flyway, virar dono, criar large objects e ler arquivos do servidor. Também não entra nos bancos `postgres` e `template1`. As permissões, por tabela e por coluna, são comparadas com uma lista exata: uma a mais quebra o teste |
+| `ContadorTest` | O contador do limite, com relógio adiantado pelo teste: passam exatamente N entre pedidos simultâneos, a janela vira, a espera diminui, as chaves têm teto e o e-mail é normalizado |
+| `LimiteDePedidosTest` | O limite na aplicação inteira, com números pequenos: login por par e por endereço (o certo também conta), recusa antes do bcrypt, sem CSRF não conta, conta separada de endereço, `X-Forwarded-For` ignorado, `Retry-After`, formato do erro e o que fica de fora |
+| `DocumentacaoDaApiTest` | Toda rota de controller, mais entrar e sair, está no contrato com descrição; o que exige e devolve; servidor `/` mesmo com outro `Host`; a página abre com a CSP e envia o CSRF. Não abre navegador |
 | `ProgramacaoDemoTest` | Rodar `demo.sql` duas vezes não duplica nada, e rodar depois de um administrador mexer não desfaz nada |
+
+Os outros testes usam limites enormes (`application-test.properties`): o filtro continua ligado.
 
 `Navegador` não é teste: é um cliente HTTP que guarda cookies e devolve o código anti-CSRF, como as telas fazem.
 

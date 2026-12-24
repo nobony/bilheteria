@@ -11,7 +11,7 @@ export type Pronto = NonNullable<Cadastro['cadastro']> & { carregar: Cadastro['c
 
 /** A moldura das telas da cabine: carrega o cadastro e diz o que fazer quando ele não vem. */
 export function Cabine({ children }: { children: (cadastro: Pronto) => ReactNode }) {
-  const { cadastro, erro, carregar } = useCadastro()
+  const { cadastro, erro, motivo, carregar } = useCadastro()
 
   if (erro === 403) {
     return (
@@ -22,7 +22,7 @@ export function Cabine({ children }: { children: (cadastro: Pronto) => ReactNode
     )
   }
   // Com o cadastro já na tela, uma falha ao atualizar não apaga o que a pessoa está escrevendo.
-  if (erro !== undefined && !cadastro) return <AvisoDeFalha tentarDeNovo={carregar} />
+  if (erro !== undefined && !cadastro) return <AvisoDeFalha motivo={motivo} tentarDeNovo={carregar} />
   if (!cadastro) return <Carregando texto="Abrindo a cabine" />
 
   return (
@@ -34,7 +34,7 @@ export function Cabine({ children }: { children: (cadastro: Pronto) => ReactNode
       </nav>
       {erro !== undefined && (
         <p className="mensagem cabine-aviso" role="alert">
-          Esta página pode estar desatualizada: a bilheteria não respondeu.{' '}
+          Esta página pode estar desatualizada. {motivo || 'A bilheteria não respondeu.'}{' '}
           <button className="botao-texto" onClick={carregar}>Atualizar</button>
         </p>
       )}

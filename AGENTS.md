@@ -28,6 +28,8 @@ Site e API de venda de ingressos de cinema e teatro. Projeto de estudo, em portu
 | Pagamento simulado e cancelamento | `ReservaService.java`, `PagamentoRepository.java` e a migração `V7__pagamento_e_cancelamento.sql` |
 | Regras do cadastro | `AdministracaoService.java` e a migração `V5__administracao.sql` |
 | Quem pode chamar o quê, login e CSRF | `Seguranca.java` |
+| Limite de pedidos | `LimiteDePedidos.java`, `Contador.java` e `bilheteria.limite.*` em `application.properties` |
+| Referência da API (OpenAPI) | `DocumentacaoDaApi.java` |
 | Tabelas | `src/main/resources/db/migration` |
 | Tela da compra, a mais delicada | `web/src/telas/Sessao.tsx` |
 | Telas do administrador | `web/src/telas/cabine` |
@@ -59,7 +61,9 @@ As demais pastas estão no mapa do [README](README.md#mapa-das-pastas).
 - **O fim da saída da migração é o que o playbook mostra quando ela falha.** Uma migração nunca deve escrever uma senha.
 - **Usuários do PostgreSQL são do servidor inteiro.** `bilheteria` e `bilheteria_teste` dividem os mesmos: um teste que troca uma senha troca também a do banco principal.
 - **O banco de testes não é limpo entre os testes.** Eles criam salas com nome sorteado, em `DadosDeTeste`.
-- **Rota de tela nova** precisa entrar também em `PaginasController` e na lista pública de `Seguranca`. Rota da API que não está em `Seguranca` exige login. Caminho novo da API entra também no `proxy` de `web/vite.config.ts`.
+- **Rota de tela nova** precisa entrar também em `PaginasController` e em `SEM_LIMITE`, em `Seguranca`. Rota da API que não está em `Seguranca` exige login. Caminho novo da API entra também no `proxy` de `web/vite.config.ts`.
+- **Rota nova da API precisa de uma linha em `ROTAS`,** em `DocumentacaoDaApi`; o teste falha sem ela.
+- **Os testes usam limites de pedidos enormes** (`application-test.properties`). Quem testa o limite define os próprios.
 - **`demo.sql` roda a cada playbook, em bancos onde um administrador já mexeu.** Ele só acrescenta: veja a [decisão 13](docs/decisoes/013-demonstracao-nao-desfaz.md).
 - **`sessao.duracao_min` é preenchida por gatilho.** Quem cria uma sessão, mesmo em um teste, não escreve nela. Duas sessões de teste na mesma sala precisam estar longe uma da outra.
 - **Linha vencida em `reserva_temporaria` continua na tabela.** Toda consulta a ela precisa de `expira_em > now()`.

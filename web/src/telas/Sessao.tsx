@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
 import {
-  buscarAssentos, buscarReservaTemporaria, compraExiste, ErroApi, guardarLugares, novoCodigo, reservar, soltarLugares,
-  useCatalogo, type Assento, type Cartao, type ReservaTemporaria,
+  buscarAssentos, buscarReservaTemporaria, compraExiste, ErroApi, guardarLugares, motivoDoLimite, novoCodigo, reservar,
+  soltarLugares, useCatalogo, type Assento, type Cartao, type ReservaTemporaria,
 } from '../api'
 import { useConta, type IdaAoLogin } from '../conta'
 import { data, dia, hora, lista, preco, useTitulo } from '../formato'
@@ -46,12 +46,13 @@ export function TelaSessao() {
 
 function Compra({ id, email }: { id: string; email?: string }) {
   const navegar = useNavigate()
-  const { catalogo, falhou, carregar } = useCatalogo()
+  const { catalogo, falhou, motivo, carregar } = useCatalogo()
   const { conta, acessoVenceu } = useConta()
 
   const [rascunho] = useState(() => lerRascunho(id, email))
   const [assentos, setAssentos] = useState<Assento[]>()
-  const [mapaFalhou, setMapaFalhou] = useState(false)
+  /** Vazio se a última consulta do mapa deu certo. */
+  const [mapaFalhou, setMapaFalhou] = useState('')
   const [escolhidos, setEscolhidos] = useState(rascunho.escolhidos)
   const [nomeEscrito, setNome] = useState(rascunho.nome)
   const nome = nomeEscrito ?? conta?.nome ?? ''
@@ -91,7 +92,7 @@ function Compra({ id, email }: { id: string; email?: string }) {
     const ocupados = new Set(mapa.filter((a) => a.ocupado).map((a) => a.id))
     const perdidos = escolhidosRef.current.filter((a) => ocupados.has(a.id))
     setAssentos(mapa)
-    setMapaFalhou(false)
+    setMapaFalhou('')
     if (perdidos.length === 0) return
     setEscolhidos((atuais) => atuais.filter((a) => !ocupados.has(a.id)))
     const nomes = lista(perdidos.map((a) => a.nome))
@@ -155,7 +156,7 @@ function Compra({ id, email }: { id: string; email?: string }) {
         acessoVenceu()
         setMensagem(VENCEU_NA_DUVIDA)
       } else {
-        setMapaFalhou(true)
+        setMapaFalhou(motivoDoLimite(erro) || 'Não conseguimos falar com a bilheteria.')
       }
     }
   }, [id, conectado, aplicarMapa, mostrarGuarda, irAoIngresso, acessoVenceu])
@@ -212,7 +213,7 @@ function Compra({ id, email }: { id: string; email?: string }) {
     )
   }
   if (falhou || (mapaFalhou && !assentos)) {
-    return <AvisoDeFalha tentarDeNovo={() => { carregar(); setMapaFalhou(false); atualizar() }} />
+    return <AvisoDeFalha motivo={motivo || mapaFalhou} tentarDeNovo={() => { carregar(); setMapaFalhou(''); atualizar() }} />
   }
   if (!sessao || !evento || !assentos) return <Carregando texto="Abrindo a sala" />
 
@@ -281,7 +282,7 @@ function Compra({ id, email }: { id: string; email?: string }) {
       setGuardada(undefined)
     } catch (erro) {
       if ((erro as ErroApi).status === 401) acessoVenceu()
-      else setMensagem('Não foi possível soltar os lugares. Tente de novo.')
+      else setMensagem(motivoDoLimite(erro) || 'Não foi possível soltar os lugares. Tente de novo.')
     }
     versaoRef.current++
     enviandoRef.current = false
@@ -360,7 +361,7 @@ function Compra({ id, email }: { id: string; email?: string }) {
           <li><span className="lugar lugar-ocupado" aria-hidden="true" /> Ocupado</li>
         </ul>
         <p className="mapa-parado" role="status">
-          {mapaFalhou && 'O mapa pode estar desatualizado: não conseguimos falar com a bilheteria.'}
+          {mapaFalhou && `O mapa pode estar desatualizado. ${mapaFalhou}`}
         </p>
       </section>
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { chamar, envio, ErroApi, type Evento, type Tipo } from './api'
+import { chamar, envio, ErroApi, motivoDoLimite, type Evento, type Tipo } from './api'
 import { useConta } from './conta'
 
 /** Um evento como a cabine o vê: mesmo fora de cartaz, e com a versão que protege a edição. */
@@ -83,6 +83,7 @@ export function useCadastro() {
   const { acessoVenceu } = useConta()
   const [cadastro, setCadastro] = useState<Cadastro>()
   const [erro, setErro] = useState<number>()
+  const [motivo, setMotivo] = useState('')
 
   const carregar = useCallback(async () => {
     try {
@@ -93,10 +94,12 @@ export function useCadastro() {
       ])
       setCadastro({ eventos, salas, sessoes })
       setErro(undefined)
+      setMotivo('')
     } catch (falha) {
       const { status } = falha as ErroApi
       if (status === 401) acessoVenceu()
       setErro(status)
+      setMotivo(motivoDoLimite(falha))
     }
   }, [acessoVenceu])
 
@@ -104,5 +107,5 @@ export function useCadastro() {
     carregar()
   }, [carregar])
 
-  return { cadastro, erro, carregar }
+  return { cadastro, erro, motivo, carregar }
 }

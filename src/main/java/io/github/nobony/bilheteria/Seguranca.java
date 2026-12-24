@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.session.autoconfigure.DefaultCookieSerializerCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,11 +33,22 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 /** Quem pode chamar o quê, login, logout, CSRF e cabeçalhos. */
 @Configuration
+@EnableConfigurationProperties(Limites.class)
 class Seguranca {
+
+    /** Telas, arquivos, a página da documentação e a verificação de saúde: abertos e fora do limite de pedidos. */
+    static final String[] SEM_LIMITE = {"/", "/index.html", "/evento/*", "/sessao/*", "/ingresso/*", "/ingressos",
+            "/entrar", "/criar-conta", "/cabine/**", "/assets/**", "/licencas/**", "/favicon.svg",
+            "/swagger-ui.html", "/swagger-ui/**", "/actuator/health"};
+
+    private static final String CSP = "default-src 'self'; base-uri 'none'; object-src 'none'; "
+            + "frame-ancestors 'none'; form-action 'self'";
 
     /** Tudo o que existe dentro de um login gravado. O "!*" no fim recusa o resto. */
     private static final ObjectInputFilter CLASSES_DO_ACESSO = ObjectInputFilter.Config.createFilter(String.join(";",
@@ -63,20 +75,20 @@ class Seguranca {
     @Bean
     @ConditionalOnWebApplication
     SecurityFilterChain regras(HttpSecurity http, UsuarioRepository usuarios,
-            @Value("${server.servlet.session.cookie.secure}") boolean cookieSeguro) {
+            @Value("${server.servlet.session.cookie.secure}") boolean cookieSeguro, Limites limites) {
         // As telas leem o código anti-CSRF neste cookie e o devolvem no cabeçalho X-XSRF-TOKEN.
         // Outro site consegue fazer o navegador enviar o cookie, mas não consegue lê-lo para montar o cabeçalho.
         var csrf = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrf.setCookieCustomizer(cookie -> cookie.secure(cookieSeguro).sameSite("Strict"));
+        var paginaDoSwagger = PathPatternRequestMatcher.withDefaults().matcher("/swagger-ui/**");
 
         return http
                 // O que não está nesta lista exige login: uma rota esquecida nasce fechada.
                 .authorizeHttpRequests(rotas -> rotas
                         .requestMatchers("/admin/**").access((quem, pedido) ->
                                 new AuthorizationDecision(ehAdministrador(quem.get(), usuarios)))
-                        .requestMatchers("/eventos", "/sessoes/**", "/conta", "/actuator/health", "/error").permitAll()
-                        .requestMatchers("/", "/index.html", "/evento/*", "/sessao/*", "/ingresso/*", "/ingressos",
-                                "/entrar", "/criar-conta", "/cabine/**", "/assets/**", "/licencas/**", "/favicon.svg").permitAll()
+                        .requestMatchers("/eventos", "/sessoes/**", "/conta", "/error", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(SEM_LIMITE).permitAll()
                         .anyRequest().authenticated())
                 .formLogin(login -> login
                         .loginProcessingUrl("/conta/entrar")
@@ -100,12 +112,15 @@ class Seguranca {
                         .accessDeniedHandler((pedido, resposta, erro) ->
                                 explicar(resposta, HttpStatus.FORBIDDEN, "Pedido não permitido")))
                 .csrf(protecao -> protecao.spa().csrfTokenRepository(csrf))
+                // Depois do CSRF e antes do login: veja LimiteDePedidos.
+                .addFilterAfter(new LimiteDePedidos(limites, System::nanoTime), CsrfFilter.class)
                 // Sem isto, cada visitante recusado com 401 ganharia uma linha em spring_session.
                 .requestCache(cache -> cache.disable())
                 // O Spring Security já manda "nosniff" e, em tudo o que não define outro valor, "no-store".
                 .headers(cabecalhos -> cabecalhos
-                        .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'; base-uri 'none'; "
-                                + "object-src 'none'; frame-ancestors 'none'; form-action 'self'"))
+                        // A folha de estilo do Swagger traz imagens embutidas (data:). Só a página dele pode usá-las.
+                        .addHeaderWriter((pedido, resposta) -> resposta.setHeader("Content-Security-Policy",
+                                paginaDoSwagger.matches(pedido) ? CSP + "; img-src 'self' data:" : CSP))
                         .referrerPolicy(origem -> origem.policy(ReferrerPolicy.SAME_ORIGIN)))
                 .build();
     }
@@ -170,7 +185,7 @@ class Seguranca {
     }
 
     /** Mesmo formato dos outros erros da API. Aqui o pedido ainda não chegou a um controller. */
-    private static void explicar(HttpServletResponse resposta, HttpStatus status, String motivo) throws IOException {
+    static void explicar(HttpServletResponse resposta, HttpStatus status, String motivo) throws IOException {
         resposta.setStatus(status.value());
         resposta.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         resposta.setCharacterEncoding(StandardCharsets.UTF_8);

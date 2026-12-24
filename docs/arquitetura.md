@@ -125,6 +125,10 @@ sequenceDiagram
 
 Os motivos estão nas decisões [9](decisoes/009-login-com-sessao-no-banco.md) e [10](decisoes/010-contas-e-dono-da-compra.md).
 
+## Limite de pedidos
+
+Todo pedido à API passa por `LimiteDePedidos`, um filtro do Spring Security entre a conferência de CSRF e o login. Ele conta em memória, por endereço ou por conta, e responde `429` sem deixar o pedido seguir. Regras e custos: [decisão 17](decisoes/017-limite-de-pedidos.md).
+
 ## O cadastro
 
 A cabine (`/cabine`) chama as rotas de `/admin`. `AdministracaoController` valida, `AdministracaoService` abre a transação e traduz o "não" do banco em uma explicação, e `AdministracaoRepository` tem o SQL.
