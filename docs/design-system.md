@@ -10,7 +10,7 @@ A interface tenta parecer uma bilheteria de rua, não um painel de sistema. O c�
 | Lambe-lambe de tipos de madeira: cada linha enche a largura do papel | Títulos grandes (`Lambe`), nomes nos cartazes, telas de aviso |
 | Cartazistas de desenho chapado, como Rogério Duarte e Ziraldo | Os seis cartazes: poucas formas, sem gradiente nem sombra |
 | Cortina, sanefa e piso de palco | Faixa de teatro, palco do mapa e telas de carregamento |
-| Ingresso de papel picotado | Resumo da compra, ingresso e lista de ingressos |
+| Ingresso de papel picotado | Resumo da compra, ingresso, lista de ingressos, entrar e criar conta |
 
 ## Cores
 
@@ -46,6 +46,10 @@ O componente `Linha` recebe a largura e a altura que o texto deve ocupar, escolh
 - **Estados do lugar**: livre é cheio e com número; escolhido é vermelho, com contorno e número sublinhado; ocupado é vazado, riscado e sem número. Dá para distinguir sem ver cor.
 - **Canhoto**: o resumo da compra já tem a forma do ingresso.
 - **Ingresso**: na impressão, fundo e navegação somem e o picote vira linha de corte. Não há código de barras, porque nenhum leitor o usaria.
+- **Guichê** (`telas/Conta.tsx`): entrar e criar conta são um ingresso em três partes. O letreiro em fundo escuro diz "Pode entrar" ou "Seu nome na porta", o meio é o formulário e o canhoto leva à outra tela.
+- **Campo**: rótulo em cima e uma linha de preencher, como em formulário de papel. Em foco, a linha fica vermelha e dobra de espessura. O erro aparece em uma faixa escura acima do botão, em texto.
+- **Quem entrou**: no topo, depois de um picote, ficam o nome e o botão Sair, ou o link Entrar. No celular, a navegação desce para a segunda linha.
+- **Compras antigas**: o mesmo formato do ingresso, em cinza, porque não abre mais.
 - **Aviso e Carregando**: erro, vazio e espera usam os mesmos tipos e a mesma cortina. `LimiteDeErro` mostra o mesmo aviso se uma tela quebrar ao desenhar.
 - **Compra incerta**: a tela só diz "Nada foi reservado" quando tem certeza. Se a resposta não chegou, ela procura a compra pelo código antes de qualquer aviso.
 - **Mapa parado**: quando o mapa não consegue se atualizar, uma frase abaixo da legenda avisa, sem tirar a pessoa da tela.

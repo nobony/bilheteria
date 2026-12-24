@@ -1,6 +1,6 @@
 # Bilheteria
 
-Site e API de venda de ingressos para cinema e teatro. A pessoa escolhe a sessão, marca até seis lugares no mapa da sala e recebe um ingresso com código.
+Site e API de venda de ingressos para cinema e teatro. A pessoa escolhe a sessão, marca até seis lugares no mapa da sala, entra na conta e recebe um ingresso com código. Cada um só vê os próprios ingressos.
 
 Projeto de estudo, em desenvolvimento. A programação é fictícia e não há cobrança.
 
@@ -29,7 +29,7 @@ Se a rede cair no meio da compra, a tela descobre pelo código se ela foi gravad
 
 ## Tecnologias
 
-- **API:** Java 25, Spring Boot 4.2, Flyway
+- **API:** Java 25, Spring Boot 4.2, Spring Security, Spring Session, Flyway
 - **Banco:** PostgreSQL 18
 - **Telas:** React, TypeScript e Vite
 - **Infraestrutura:** Podman sem root, imagens UBI 10 e Ansible
@@ -76,6 +76,33 @@ A programação fictícia cobre 30 dias e é renovada a cada execução do playb
 
 Não troque a senha do dono na mesma execução que atualiza de uma versão sem `vault_api_senha`. A API antiga entra no banco como dono: se a migração falhar depois da troca, ela continua no ar, mas sem acesso ao banco. Atualize primeiro e troque a senha depois.
 
+### Virar administrador
+
+Toda conta nasce de cliente, e a API não tem permissão para mudar isso. Crie a conta pelo site e promova-a como dono do banco:
+
+```bash
+podman exec -i bilheteria-db psql -U bilheteria -v email='voce@exemplo.com' <<'SQL'
+update usuario set papel = 'administrador' where lower(email) = lower(:'email');
+SQL
+```
+
+A resposta certa é `UPDATE 1`. `UPDATE 0` quer dizer que não há conta com esse e-mail. Vale na hora, sem sair e entrar. Para desfazer, troque `administrador` por `cliente`. As telas de administração chegam na etapa 3.
+
+O e-mail foi escrito por outra pessoa, e o comando roda com todos os poderes. Por isso ele vai em uma variável (`-v` e `:'email'`), que o `psql` trata como texto, e não colado no meio do SQL. Troque só o que está entre as aspas.
+
+### Passar uma compra antiga para uma conta
+
+As compras feitas antes de existir login não têm dono: os lugares continuam ocupados, mas o ingresso não abre pelo site. Os códigos guardados no navegador aparecem em "Meus ingressos". Para ligar uma compra a uma conta:
+
+```bash
+podman exec -i bilheteria-db psql -U bilheteria -v email='voce@exemplo.com' -v codigo='CODIGO-DA-COMPRA' <<'SQL'
+update reserva set usuario_id = usuario.id from usuario
+where lower(usuario.email) = lower(:'email') and codigo = :'codigo' and usuario_id is null;
+SQL
+```
+
+O número depois de `UPDATE` é a quantidade de lugares da compra. `UPDATE 0` quer dizer que a conta não existe, que o código está errado ou que a compra já tem dono.
+
 ### Acrescentar a senha da API ao cofre
 
 Só para quem já tinha um cofre com `vault_db_senha` e atualizou o código. Sem a senha nova, o playbook para antes de mexer nos containers. Na pasta do projeto:
@@ -118,7 +145,7 @@ npm ci
 npm run dev
 ```
 
-Abra <http://localhost:5173>. O Vite encaminha para a API as chamadas a `/eventos`, `/sessoes` e `/reservas`.
+Abra <http://localhost:5173>. O Vite encaminha para a API as chamadas a `/eventos`, `/sessoes`, `/reservas` e `/conta`.
 
 Este modo usa o mesmo banco do container: as compras feitas aqui aparecem lá.
 
@@ -170,10 +197,11 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 
 **Antes de publicar na internet, seria preciso resolver:**
 
-- **Sem login.** Quem tem o código do ingresso consegue vê-lo.
+- **Sem limite de tentativas.** Um programa pode tentar senhas à vontade, criar contas em massa e sobrecarregar a API: cada login gasta cerca de 55 ms de processador, de propósito. É a etapa 6.
 - **Um cliente pode esgotar a sala.** O limite de seis lugares vale por compra, e nada impede várias compras seguidas.
-- **Sem limite de pedidos por cliente.** Um programa pode sobrecarregar a API.
-- **Uma máquina só, sem HTTPS, e aberta apenas em `127.0.0.1`.**
+- **O e-mail não é confirmado.** Dá para criar conta com o endereço de outra pessoa, e o cadastro revela se um e-mail já tem conta.
+- **Não dá para trocar nem recuperar a senha, nem apagar a conta pelo site.** Quem apagar uma conta direto no banco precisa apagar também os acessos dela em `spring_session`; senão, a pessoa continua conectada e recebe erro `500` ao comprar. Senhas comuns também não são recusadas; só o tamanho é conferido.
+- **Uma máquina só, sem HTTPS, e aberta apenas em `127.0.0.1`.** Com HTTPS, a API precisa de `COOKIE_SEGURO=true`, que o playbook ainda não define.
 - **Sem backup do banco.**
 
 **Funcionamento:**
@@ -182,6 +210,7 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 - **Não volta sozinho depois de reiniciar a máquina.** É preciso rodar o playbook de novo.
 - **Sem reserva temporária.** Marcar um lugar no mapa não o segura; ele só é seu depois de confirmar.
 - **Sem pagamento e sem cancelamento.** Confirmar já grava a reserva, com o preço daquele momento.
+- **A administração ainda é vazia.** O papel existe e `/admin` está fechado, mas não há telas de cadastro.
 - **OpenShift ainda não foi feito.** É o próximo passo da infraestrutura.
 
 ## Licenças de terceiros

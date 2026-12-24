@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 class FalhasDoBanco {
 
+    static final String TENTE_DE_NOVO = "A bilheteria não conseguiu responder agora. Tente de novo";
+
     private static final Logger log = LoggerFactory.getLogger(FalhasDoBanco.class);
 
     @ExceptionHandler({
@@ -27,7 +29,6 @@ class FalhasDoBanco {
             TransactionException.class})
     ProblemDetail tentarDeNovo(Exception e) {
         log.warn("Falha passageira do banco", e);
-        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
-                "A bilheteria não conseguiu responder agora. Tente de novo");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, TENTE_DE_NOVO);
     }
 }

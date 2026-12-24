@@ -1,33 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
-import { buscarIngresso, ErroApi, type Ingresso } from '../api'
+import { buscarIngressos, ErroApi, type Ingresso } from '../api'
+import { useConta } from '../conta'
 import { data, hora, lista, semana, useTitulo } from '../formato'
 import { esquecer, lerGuardados } from '../guardados'
-import { Aviso } from '../pecas'
+import { Aviso, AvisoDeFalha, Carregando } from '../pecas'
 
-function Guardado({ codigo, aoEsquecer }: { codigo: string; aoEsquecer: () => void }) {
-  const [ingresso, setIngresso] = useState<Ingresso>()
-  const [erro, setErro] = useState<ErroApi>()
-
-  useEffect(() => {
-    buscarIngresso(codigo).then(setIngresso).catch(setErro)
-  }, [codigo])
-
-  if (erro) {
-    const sumiu = erro.status === 404 || erro.status === 400
-    return (
-      <div className="guardado guardado-erro">
-        <p>{sumiu ? 'Este ingresso não existe mais na bilheteria.' : 'Não deu para consultar este ingresso agora.'}</p>
-        <p className="guardado-codigo">{codigo}</p>
-        {sumiu && <button className="botao-texto" onClick={aoEsquecer}>Tirar da lista</button>}
-      </div>
-    )
-  }
-  if (!ingresso) return <div className="guardado" role="status">Procurando ingresso</div>
-
+function LinkDoIngresso({ ingresso }: { ingresso: Ingresso }) {
   return (
-    <Link className="guardado" to={`/ingresso/${codigo}`}>
+    <Link className="guardado" to={`/ingresso/${ingresso.codigo}`}>
       <span className="guardado-quando"><strong>{hora(ingresso.horario)}</strong> {semana(ingresso.horario)}, {data(ingresso.horario)}</span>
       <span className="guardado-evento">{ingresso.evento}</span>
       <span className="guardado-lugares">{lista(ingresso.assentos)}</span>
@@ -35,34 +17,70 @@ function Guardado({ codigo, aoEsquecer }: { codigo: string; aoEsquecer: () => vo
   )
 }
 
+/** Compras feitas neste navegador antes de existir conta. A bilheteria não sabe de quem elas são. */
+function Antigas({ codigos, tirar }: { codigos: string[]; tirar: (codigo: string) => void }) {
+  return (
+    <section className="antigas">
+      <h2>Compras de antes das contas</h2>
+      <p>
+        Foram feitas neste navegador quando ainda não havia login. Os lugares continuam reservados, mas o ingresso
+        não abre mais por aqui. Com o código, quem cuida do site pode passar a compra para a sua conta.
+      </p>
+      <ul>
+        {codigos.map((codigo) => (
+          <li key={codigo} className="guardado guardado-antigo">
+            <p className="guardado-codigo">{codigo}</p>
+            <button className="botao-texto" onClick={() => tirar(codigo)} aria-label={`Tirar da lista o código ${codigo}`}>
+              Tirar da lista
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export function TelaIngressos() {
   useTitulo('Meus ingressos')
-  const [codigos, setCodigos] = useState(lerGuardados)
+  const { acessoVenceu } = useConta()
+  const [ingressos, setIngressos] = useState<Ingresso[]>()
+  const [falhou, setFalhou] = useState(false)
+  const [tentativa, setTentativa] = useState(0)
+  const [guardados, setGuardados] = useState(lerGuardados)
 
-  function tirar(codigo: string) {
-    esquecer(codigo)
-    setCodigos(lerGuardados())
-  }
+  useEffect(() => {
+    setFalhou(false)
+    buscarIngressos().then(setIngressos).catch((erro: ErroApi) => (erro.status === 401 ? acessoVenceu() : setFalhou(true)))
+  }, [tentativa, acessoVenceu])
 
-  if (codigos.length === 0) {
+  if (falhou) return <AvisoDeFalha tentarDeNovo={() => setTentativa(tentativa + 1)} />
+  if (!ingressos) return <Carregando texto="Procurando os seus ingressos" />
+
+  // Uma compra antiga que já foi passada para esta conta aparece na lista de cima.
+  const antigas = guardados.filter((codigo) => !ingressos.some((i) => i.codigo === codigo))
+
+  if (ingressos.length === 0 && antigas.length === 0) {
     return (
       <Aviso titulo="Nenhum ingresso aqui">
-        <p>O que você reservar neste navegador aparece nesta página.</p>
+        <p>O que você reservar com esta conta aparece nesta página, em qualquer aparelho.</p>
         <Link className="botao" to="/">Ver o que está em cartaz</Link>
       </Aviso>
     )
   }
 
+  function tirar(codigo: string) {
+    esquecer(codigo)
+    setGuardados(lerGuardados())
+  }
+
   return (
     <div className="gaveta">
       <h1>Meus ingressos</h1>
-      <p>
-        A lista fica guardada só neste navegador. Se você limpar os dados dele ou trocar de aparelho, ela some;
-        para não perder um ingresso, imprima ou guarde o endereço da página dele.
-      </p>
+      {ingressos.length === 0 && <p>Nenhum ingresso nesta conta ainda.</p>}
       <ul>
-        {codigos.map((c) => <li key={c}><Guardado codigo={c} aoEsquecer={() => tirar(c)} /></li>)}
+        {ingressos.map((i) => <li key={i.codigo}><LinkDoIngresso ingresso={i} /></li>)}
       </ul>
+      {antigas.length > 0 && <Antigas codigos={antigas} tirar={tirar} />}
     </div>
   )
 }

@@ -12,11 +12,24 @@ Um significado para cada termo. Se o código usar outro nome, o código está er
 | **Sessão** | Um evento, em uma sala, em um horário, com um preço |
 | **Reserva** | Um assento ocupado em uma sessão. É uma linha da tabela `reserva` |
 | **Compra** | As reservas feitas juntas, com o mesmo código: de 1 a 6 lugares |
-| **Código** | O UUID que identifica a compra e abre o ingresso |
+| **Código** | O UUID que identifica a compra. Abre o ingresso só para a conta que comprou |
 | **Ingresso** | A compra mostrada na tela, com lugares, horário e total |
 | **Programação fictícia** | Os eventos inventados do perfil `demo` |
 
-"Sessão" aqui é sempre a do filme ou da peça, nunca a de um usuário conectado.
+"Sessão" aqui é sempre a do filme ou da peça, nunca a de um usuário conectado. Para isso, o termo é "acesso".
+
+## Das contas
+
+| Termo | Significado aqui |
+|---|---|
+| **Conta** | E-mail, nome e senha de uma pessoa. É uma linha da tabela `usuario` |
+| **Cliente** | Quem tem conta. Compra e vê os próprios ingressos |
+| **Administrador** | Conta promovida pelo dono do banco. Entra em `/admin/**` |
+| **Acesso** | O período em que alguém está conectado, do login até sair ou vencer. Fica na tabela `spring_session`, nome que vem do Spring |
+| **Cookie** | Um texto que o servidor manda e o navegador devolve a cada pedido. Aqui leva só o código do acesso |
+| **Hash da senha** | Resultado de uma conta sem volta. Serve para conferir a senha sem guardá-la |
+| **CSRF** | Ataque em que outro site faz o navegador da vítima enviar um pedido em nome dela |
+| **Compra antiga** | Compra feita antes de existir conta. Ocupa os lugares, mas não tem dono |
 
 ## Da infraestrutura
 
@@ -30,7 +43,7 @@ Um significado para cada termo. Se o código usar outro nome, o código está er
 | **Playbook** | O arquivo do Ansible que descreve como a máquina deve ficar |
 | **Role** | Uma parte do playbook com um assunto só |
 | **Cofre** | O arquivo criptografado pelo Ansible Vault, onde ficam as duas senhas do banco |
-| **Papel** | Um usuário do PostgreSQL, com uma lista do que pode fazer. A API usa o papel `bilheteria_api` |
+| **Papel** | No banco, um usuário do PostgreSQL, com uma lista do que pode fazer. A API usa o papel `bilheteria_api`. Na tabela `usuario`, é a coluna que diz se a conta é de cliente ou de administrador |
 | **Dono** | O papel `bilheteria`, que criou as tabelas e pode tudo. Só as migrações e a manutenção o usam |
 | **Migração** | Um arquivo SQL numerado que o Flyway aplica uma única vez |
 
