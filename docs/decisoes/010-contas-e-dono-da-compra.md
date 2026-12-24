@@ -41,7 +41,7 @@ Quem tinha o código via o ingresso, e a lista de ingressos só existia no naveg
 - **Deixar as compras antigas abertas a quem tem o código:** manteria uma porta sem login para ingressos com nome de gente.
 - **A pessoa resgatar a compra antiga com o código:** a API precisaria de permissão para alterar `reserva`. Uma API invadida poderia então trocar o dono de todos os ingressos.
 - **Cada conta ter os próprios códigos**, aceitando o mesmo código em duas contas: não revelaria nada, mas o código deixaria de identificar uma compra só.
-- **O banco recusar uma reserva no código de outra pessoa:** dá para fazer com uma restrição `EXCLUDE` e a extensão `btree_gist`, ou com uma tabela `compra`. Pega um erro no Java, mas não uma API invadida, que escolhe também o `usuario_id`. A tabela `compra` deve nascer na etapa 5, com o pagamento, e é o lugar certo para isso.
+- **O banco recusar uma reserva no código de outra pessoa:** dá para fazer com uma restrição `EXCLUDE` e a extensão `btree_gist`, ou com uma tabela `compra`. Pega um erro no Java, mas não uma API invadida, que escolhe também o `usuario_id`. A etapa 5 não criou essa tabela: criou [`pagamento`](015-pagamento-simulado.md), com o código como chave, o que impede cobrar o mesmo código duas vezes, mas não obriga toda reserva a ter pagamento.
 - **Argon2:** resiste melhor a quem ataca com placas de vídeo, mas pede uma biblioteca a mais. O nome do algoritmo fica no começo do hash, então dá para trocar depois sem invalidar as contas.
 - **Papel de administrador guardado no login:** evitaria uma consulta, mas quem fosse rebaixado continuaria administrador até sair.
 - **Administrador criado pelo playbook, com senha no cofre:** mais um segredo para guardar e trocar.

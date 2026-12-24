@@ -6,7 +6,7 @@ Dois pedidos para o mesmo lugar podem chegar juntos. Se a API consulta "está li
 
 ## Decisão
 
-A tabela `reserva` tem a restrição `unique (sessao_id, assento_id)`. A API grava direto, sem consultar antes, e transforma a recusa do banco em `409 Conflict`.
+A tabela `reserva` tem o índice único `reserva_assento_unico` em `(sessao_id, assento_id)`, que desde a [decisão 16](016-cancelamento-sem-apagar.md) vale só para as reservas não canceladas. A API grava direto, sem consultar antes, e transforma a recusa do banco em `409 Conflict`.
 
 ## Consequências
 

@@ -16,3 +16,5 @@ Cada arquivo registra uma escolha, o motivo e o que ela custa.
 12. [Sessões que não se sobrepõem na mesma sala](012-sala-sem-sobreposicao.md)
 13. [A demonstração não desfaz o que o administrador mudou](013-demonstracao-nao-desfaz.md)
 14. [Reserva temporária do assento](014-reserva-temporaria.md)
+15. [Pagamento simulado](015-pagamento-simulado.md)
+16. [Cancelar não apaga](016-cancelamento-sem-apagar.md)

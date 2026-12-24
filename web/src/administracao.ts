@@ -59,7 +59,9 @@ export const criarSessao = (sessao: { eventoId: number; salaId: number; horarioD
 export const mudarPreco = (id: number, versao: number, precoCentavos: number) =>
   chamar<void>(`/admin/sessoes/${id}/preco`, envio({ versao, precoCentavos }, 'PUT'))
 
-export const cancelarSessao = (id: number) => chamar<void>(`/admin/sessoes/${id}/cancelar`, envio({}))
+/** Com "devolver", os ingressos vendidos são cancelados e estornados junto. */
+export const cancelarSessao = (id: number, devolver: boolean) =>
+  chamar<void>(`/admin/sessoes/${id}/cancelar?devolver=${devolver}`, envio({}))
 
 /** O motivo de uma recusa, em uma frase para a tela. */
 export function explicar({ status, message }: ErroApi) {

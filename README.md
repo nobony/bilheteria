@@ -1,8 +1,8 @@
 # Bilheteria
 
-Site e API de venda de ingressos para cinema e teatro. A pessoa escolhe a sessão, marca até seis lugares no mapa da sala, entra na conta, guarda os lugares por 10 minutos, confirma e recebe um ingresso com código. Cada um só vê os próprios ingressos.
+Site e API de venda de ingressos para cinema e teatro. A pessoa escolhe a sessão, marca até seis lugares no mapa da sala, entra na conta, guarda os lugares por 10 minutos, faz um pagamento simulado e recebe um ingresso com código. Cada um só vê os próprios ingressos, e pode cancelar uma compra antes da sessão.
 
-Projeto de estudo, em desenvolvimento. A programação é fictícia e não há cobrança.
+Projeto de estudo, em desenvolvimento. A programação é fictícia, o pagamento é simulado e nada é cobrado.
 
 ![Letreiro com as próximas sessões, cartazes de cinema e palco de teatro](docs/imagens/inicio.png)
 
@@ -18,7 +18,7 @@ O administrador tem a cabine, onde cria eventos, salas e sessões:
 
 **O mesmo assento nunca é vendido duas vezes na mesma sessão, mesmo com pedidos simultâneos.**
 
-Quem garante isso é o banco. A tabela `reserva` tem uma restrição única em `(sessao_id, assento_id)`. A API não pergunta antes se o lugar está livre, porque outro pedido poderia passar entre a pergunta e a gravação. Ela tenta gravar: o PostgreSQL aceita a primeira reserva e recusa as outras, que recebem `409 Conflict`.
+Quem garante isso é o banco. A tabela `reserva` tem um índice único em `(sessao_id, assento_id)`, que conta só as reservas não canceladas. A API não pergunta antes se o lugar está livre, porque outro pedido poderia passar entre a pergunta e a gravação. Ela tenta gravar: o PostgreSQL aceita a primeira reserva e recusa as outras, que recebem `409 Conflict`.
 
 Em uma compra de vários lugares, ou a pessoa fica com todos, ou com nenhum.
 
@@ -226,9 +226,13 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 - **Marcar no mapa não segura o lugar.** Ele fica guardado depois de "Guardar lugares", por 10 minutos, e só é seu depois de confirmar.
 - **Os lugares guardados contam como ocupados no catálogo também para quem os guardou.** Quem guardou os últimos vê "Esgotado" na página do evento, mas a sessão continua abrindo.
 - **Durante a atualização, a API anterior ignora o que está guardado.** O banco continua impedindo a venda dupla.
-- **Sem pagamento e sem cancelamento.** Confirmar já grava a reserva, com o preço daquele momento. Uma sessão com ingresso vendido também não pode ser cancelada; dá para tirar o evento de cartaz.
+- **O pagamento é simulado.** Não há cartão nem dinheiro: a pessoa escolhe se o cartão de mentira aprova ou recusa. O que faltaria para cobrar de verdade está na [decisão 15](docs/decisoes/015-pagamento-simulado.md).
+- **Cancela-se a compra inteira,** só antes do horário da sessão, e até 10 compras por conta em 24 horas. Não dá para cancelar um lugar só nem trocar de lugar ou de sessão.
+- **Com várias contas ainda dá para encher o banco** comprando e cancelando. O limite de pedidos vem na etapa 6.
+- **"Meus ingressos" não tem paginação:** vem tudo de uma vez.
+- **Voltar à versão anterior depois de um cancelamento** mostraria o ingresso cancelado como válido e o lugar como ocupado. Durante a atualização, a API anterior também os mostra assim.
 - **O cadastro é simples.** De uma sessão só muda o preço, e de uma sala não muda nada: para corrigir, cancela-se ou arquiva-se e cria-se outra. Não dá para repetir uma sessão em vários dias de uma vez, apagar um rascunho nem enviar a imagem de um cartaz. Se o acesso vence no meio de um formulário da cabine, o que não foi salvo se perde.
-- **Uma API invadida consegue estragar a programação,** mas não os ingressos já vendidos. A lista exata está na [decisão 8](docs/decisoes/008-papel-da-api-e-migracao-separada.md#o-que-uma-api-invadida-ainda-consegue).
+- **Uma API invadida consegue estragar a programação,** e cancelar ingressos, mas não apagá-los nem mudar o que está escrito neles. Também consegue gravar um pagamento sem venda ou um estorno sem cancelamento; não altera valor, não apaga e não desfaz. A lista exata está na [decisão 8](docs/decisoes/008-papel-da-api-e-migracao-separada.md#o-que-uma-api-invadida-ainda-consegue).
 - **OpenShift ainda não foi feito.** É o próximo passo da infraestrutura.
 
 ## Licenças de terceiros

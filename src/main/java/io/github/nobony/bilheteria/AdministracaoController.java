@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -143,10 +144,12 @@ class AdministracaoController {
         service.mudarPreco(quem.id(), id, pedido.versao(), pedido.precoCentavos());
     }
 
-    /** Sem volta: para desfazer, cria-se outra sessão. */
+    /** Sem volta: para desfazer, cria-se outra sessão. Uma sessão vendida só é cancelada com "devolver=true". */
     @PostMapping("/sessoes/{id}/cancelar")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void cancelarSessao(@PathVariable("id") long id, @AuthenticationPrincipal UsuarioLogado quem) {
-        service.cancelarSessao(quem.id(), id);
+    void cancelarSessao(@PathVariable("id") long id,
+            @RequestParam(name = "devolver", defaultValue = "false") boolean devolver,
+            @AuthenticationPrincipal UsuarioLogado quem) {
+        service.cancelarSessao(quem.id(), id, devolver);
     }
 }

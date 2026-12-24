@@ -13,7 +13,7 @@ Site e API de venda de ingressos de cinema e teatro. Projeto de estudo, em portu
 3. **Repetir o mesmo pedido não compra de novo.** Veja a [decisão 7](docs/decisoes/007-codigo-gerado-pelo-cliente.md).
 4. **Cada pessoa só vê as próprias compras.** O código de outra pessoa responde como se não existisse. Veja a [decisão 10](docs/decisoes/010-contas-e-dono-da-compra.md).
 5. **A API não cria nem promove administrador.** Quem impede é a permissão no banco.
-6. **Ingresso vendido não muda.** Nenhuma ação de administrador altera o nome do evento, o horário, a sala, o lugar ou o preço de quem já comprou, e quem garante é o banco. Veja a [decisão 11](docs/decisoes/011-cadastro-sem-apagar.md).
+6. **Ingresso vendido não muda, só pode ser cancelado inteiro.** Nada altera o nome do evento, o horário, a sala, o lugar ou o preço de quem já comprou, nada apaga o ingresso e um cancelamento não se desfaz. Quem garante é o banco. Veja as decisões [11](docs/decisoes/011-cadastro-sem-apagar.md) e [16](docs/decisoes/016-cancelamento-sem-apagar.md).
 7. **Nenhum segredo no Git, na imagem ou em registros.** `ansible/group_vars/bilheteria/vault.yml` é criptografado e só o dono o altera.
 8. **Quem escreve não aprova o próprio trabalho.** Veja [como foi feito](docs/como-foi-feito.md).
 9. **A documentação só afirma o que foi conferido.** Número medido leva data e diz se pode ser repetido.
@@ -25,6 +25,7 @@ Site e API de venda de ingressos de cinema e teatro. Projeto de estudo, em portu
 |---|---|
 | Regras da compra | `ReservaService.java` e `ReservaRepository.java`, em `src/main/java` |
 | Lugares guardados antes da compra | `ReservaTemporariaService.java` e `ReservaTemporariaRepository.java` |
+| Pagamento simulado e cancelamento | `ReservaService.java`, `PagamentoRepository.java` e a migração `V7__pagamento_e_cancelamento.sql` |
 | Regras do cadastro | `AdministracaoService.java` e a migração `V5__administracao.sql` |
 | Quem pode chamar o quê, login e CSRF | `Seguranca.java` |
 | Tabelas | `src/main/resources/db/migration` |
@@ -64,6 +65,7 @@ As demais pastas estão no mapa do [README](README.md#mapa-das-pastas).
 - **Linha vencida em `reserva_temporaria` continua na tabela.** Toda consulta a ela precisa de `expira_em > now()`.
 - **Guardar lugares é um comando por lugar, em ordem, parando no primeiro que falhar.** Juntar tudo em um comando traz *deadlock*: [decisão 14](docs/decisoes/014-reserva-temporaria.md).
 - **Toda consulta de sessão à venda precisa de `not cancelada`.**
+- **"Vendido" é `reserva` com `cancelada_em is null`.** A linha cancelada continua na tabela.
 - **`/admin` é a API; as telas ficam em `/cabine`.**
 - **O perfil `migracao` não tem servidor web.** Uma peça que depende dele precisa de `@ConditionalOnWebApplication`, ou a migração não inicia. Os testes em Java não pegam isso; o `testar-imagem.sh`, sim.
 - **`UsuarioLogado` fica gravado no banco.** Uma mudança incompatível nela desconecta todo mundo na atualização. Classe nova dentro do login, nossa ou do Spring, precisa entrar em `CLASSES_DO_ACESSO`, em `Seguranca`; `LoginTest` falha se faltar.

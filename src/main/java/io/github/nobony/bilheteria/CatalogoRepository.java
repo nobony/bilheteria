@@ -40,7 +40,7 @@ class CatalogoRepository {
                        -- Descontam o vendido e o guardado. O "greatest" evita número negativo se um lugar
                        -- aparecer nas duas contas.
                        greatest(0, (select count(*) from assento a where a.sala_id = s.sala_id)
-                     - (select count(*) from reserva r where r.sessao_id = s.id)
+                     - (select count(*) from reserva r where r.sessao_id = s.id and r.cancelada_em is null)
                      - (select count(*) from reserva_temporaria t
                         where t.sessao_id = s.id and t.expira_em > now())) as livres
                 from sessao s

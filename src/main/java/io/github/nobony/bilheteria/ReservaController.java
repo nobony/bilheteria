@@ -39,13 +39,19 @@ class ReservaController {
             @NotNull Long sessaoId,
             @NotNull @Size(min = 1, max = 6) Set<@NotNull Long> assentoIds,
             @NotBlank @Size(max = 80) @Pattern(regexp = NOME) String nomeCliente,
-            Integer precoCentavos) {}
+            Integer precoCentavos,
+            // Simulação: não há dado de cartão. Sem o campo, como nas abas abertas antes dele, o cartão aprova.
+            @Pattern(regexp = "aprova|recusa") String pagamento) {}
 
     record ReservaCriada(UUID codigo) {}
 
     record Ingresso(UUID codigo, String nomeCliente, String evento, String tipo, String cartaz, String cartazCor,
             String cartazComposicao, String classificacao, String sala, OffsetDateTime horario,
-            int totalCentavos, List<String> assentos) {}
+            int totalCentavos, List<String> assentos, OffsetDateTime compradoEm, Pago pago,
+            OffsetDateTime canceladoEm, OffsetDateTime estornadoEm, boolean sessaoCancelada) {}
+
+    /** Nulo no ingresso de uma compra sem pagamento registrado. */
+    record Pago(int valorCentavos, OffsetDateTime quando) {}
 
     private final ReservaRepository reservas;
     private final ReservaService service;
@@ -73,11 +79,17 @@ class ReservaController {
         UUID codigo = Objects.requireNonNullElseGet(pedido.codigo(), UUID::randomUUID);
         try {
             service.reservar(codigo, usuario.id(), pedido.sessaoId(), pedido.assentoIds(),
-                    pedido.nomeCliente().strip(), pedido.precoCentavos());
+                    pedido.nomeCliente().strip(), pedido.precoCentavos(), "recusa".equals(pedido.pagamento()));
             return new ReservaCriada(codigo);
         } catch (DuplicateKeyException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, LUGAR_OCUPADO);
         }
+    }
+
+    @PostMapping("/reservas/{codigo}/cancelamento")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void cancelar(@PathVariable("codigo") UUID codigo, @AuthenticationPrincipal UsuarioLogado usuario) {
+        service.cancelar(codigo, usuario.id());
     }
 
     @GetMapping("/reservas")
@@ -103,6 +115,8 @@ class ReservaController {
         return new Ingresso(l.codigo(), l.nomeCliente(), l.evento(), l.tipo(), l.cartaz(), l.cartazCor(),
                 l.cartazComposicao(), l.classificacao(), l.sala(), l.horario(),
                 linhas.stream().mapToInt(ReservaRepository.LinhaDoIngresso::precoCentavos).sum(),
-                linhas.stream().map(ReservaRepository.LinhaDoIngresso::assento).toList());
+                linhas.stream().map(ReservaRepository.LinhaDoIngresso::assento).toList(),
+                l.compradoEm(), l.pagoEm() == null ? null : new Pago(l.valorPagoCentavos(), l.pagoEm()),
+                l.canceladoEm(), l.estornadoEm(), l.sessaoCancelada());
     }
 }

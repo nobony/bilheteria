@@ -1,6 +1,7 @@
 package io.github.nobony.bilheteria;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 
@@ -63,6 +64,35 @@ class MigracaoDeBancoAntigoTest {
                 .as("só a que se sobrepunha a uma anterior fica fora da regra").isEqualTo(List.of(90, 0, 90));
         assertThat(jdbc.sql("select nome_cliente || ', ' || evento_nome from reserva order by id").query(String.class).list())
                 .containsExactly("Ana, Filme teste", "Bruno, Filme teste");
+    }
+
+    @Test
+    void aV7NaoAlteraNenhumaVendaEPassaARecusarSoAVendaDupla() {
+        migrarAte("6");
+        jdbc.sql("insert into evento (nome, publicado) values ('Filme teste', true)").update();
+        jdbc.sql("insert into sala (nome) values ('Sala 1')").update();
+        jdbc.sql("insert into assento (sala_id, nome) values (1, 'A1'), (1, 'A2')").update();
+        jdbc.sql("insert into sessao (evento_id, sala_id, horario, preco_centavos) values (1, 1, now() + interval '1 day', 2800)")
+                .update();
+        jdbc.sql("""
+                insert into reserva (sessao_id, assento_id, nome_cliente, preco_centavos)
+                values (1, 1, 'Ana', 2800), (1, 2, 'Bruno', 2800)""").update();
+        String vendas = """
+                select concat_ws(' ', id, sessao_id, assento_id, nome_cliente, preco_centavos, codigo, usuario_id,
+                                 criada_em, evento_nome, sessao_cancelada) from reserva order by id""";
+        var antes = jdbc.sql(vendas).query(String.class).list();
+
+        migrarAte("7");
+
+        assertThat(antes).hasSize(2);
+        assertThat(jdbc.sql(vendas).query(String.class).list()).isEqualTo(antes);
+        assertThat(jdbc.sql("select count(*) from reserva where cancelada_em is null").query(Long.class).single())
+                .isEqualTo(2);
+        assertThat(jdbc.sql("select count(*) from pagamento").query(Long.class).single()).isZero();
+        var outraVenda = jdbc.sql("insert into reserva (sessao_id, assento_id, nome_cliente) values (1, 1, 'Caio')");
+        assertThatThrownBy(outraVenda::update).hasMessageContaining("reserva_assento_unico");
+        jdbc.sql("update reserva set cancelada_em = now() where id = 1").update();
+        outraVenda.update();
     }
 
     private void migrarAte(String versao) {

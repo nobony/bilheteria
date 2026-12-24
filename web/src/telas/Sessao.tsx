@@ -3,16 +3,17 @@ import { Link, useNavigate, useParams } from 'react-router'
 
 import {
   buscarAssentos, buscarReservaTemporaria, compraExiste, ErroApi, guardarLugares, novoCodigo, reservar, soltarLugares,
-  useCatalogo, type Assento, type ReservaTemporaria,
+  useCatalogo, type Assento, type Cartao, type ReservaTemporaria,
 } from '../api'
 import { useConta, type IdaAoLogin } from '../conta'
 import { data, dia, hora, lista, preco, useTitulo } from '../formato'
 import { Mapa } from '../mapa'
-import { Aviso, AvisoDeFalha, Campo, Carregando } from '../pecas'
+import { Aviso, AvisoDeFalha, Campo, Carregando, Opcoes } from '../pecas'
 import { apagarRascunho, guardarRascunho, lerRascunho } from '../rascunho'
 
 const MAXIMO = 6
 const INTERVALO_MS = 10_000
+const CARTOES: [Cartao, string][] = [['aprova', 'Cartão que aprova'], ['recusa', 'Cartão sem limite']]
 
 const NAO_SABEMOS =
   'Ainda não sabemos se a compra foi concluída. Vamos conferir de novo em instantes. Se preferir, tente de novo: a mesma compra não é feita duas vezes.'
@@ -56,6 +57,7 @@ function Compra({ id, email }: { id: string; email?: string }) {
   const nome = nomeEscrito ?? conta?.nome ?? ''
   const [mensagem, setMensagem] = useState(rascunho.emDuvida ? NAO_SABEMOS : '')
   const [enviando, setEnviando] = useState(false)
+  const [cartao, setCartao] = useState<Cartao>(rascunho.cartao ?? 'aprova')
 
   // Os lugares guardados. "fim" usa performance.now(), que não muda se o relógio do computador for acertado.
   const [guardada, setGuardada] = useState<{ assentoIds: number[]; fim: number }>()
@@ -75,8 +77,8 @@ function Compra({ id, email }: { id: string; email?: string }) {
   escolhidosRef.current = escolhidos
 
   useEffect(() => {
-    guardarRascunho(id, { escolhidos, nome: nomeEscrito, email: email ?? rascunho.email, emDuvida: emDuvidaRef.current })
-  }, [id, escolhidos, nomeEscrito, email, rascunho])
+    guardarRascunho(id, { escolhidos, nome: nomeEscrito, cartao, email: email ?? rascunho.email, emDuvida: emDuvidaRef.current })
+  }, [id, escolhidos, nomeEscrito, cartao, email, rascunho])
 
   /** Lembra o código de um envio sem resposta, até na página recarregada. Sem código, a dúvida acabou. */
   function marcarDuvida(codigo?: string) {
@@ -302,7 +304,7 @@ function Compra({ id, email }: { id: string; email?: string }) {
     setEnviando(true)
     setMensagem('')
     try {
-      await reservar(codigo, Number(id), escolhidos.map((a) => a.id), nome.trim(), precoCentavos)
+      await reservar(codigo, Number(id), escolhidos.map((a) => a.id), nome.trim(), precoCentavos, cartao)
       return irAoIngresso(codigo)
     } catch (erro) {
       enviandoRef.current = false
@@ -334,12 +336,13 @@ function Compra({ id, email }: { id: string; email?: string }) {
     else comprar(precoCentavos)
   }
 
+  const pagar = `Pagar ${preco(escolhidos.length * sessao.precoCentavos)}`
   const rotulo = enviando
-    ? (modo === 'escolher' ? 'Guardando' : 'Reservando')
+    ? (modo === 'escolher' ? 'Guardando' : 'Pagando')
     : modo === 'confirmar'
-      ? 'Confirmar'
+      ? pagar
       : modo === 'duvida'
-        ? (conta === null ? 'Entrar e reservar' : 'Reservar lugares')
+        ? (conta === null ? 'Entrar e pagar' : pagar)
         : (conta === null ? 'Entrar e guardar lugares' : 'Guardar lugares')
 
   return (
@@ -388,8 +391,14 @@ function Compra({ id, email }: { id: string; email?: string }) {
             maxLength={80} autoComplete="name" required
           />
         )}
+        {modo !== 'escolher' && (
+          <>
+            <Opcoes nome="cartao" legenda="Pagamento simulado" opcoes={CARTOES} valor={cartao} mudar={setCartao} />
+            <p className="canhoto-nota">Não há onde digitar cartão: escolha o que ele vai responder.</p>
+          </>
+        )}
         <p className="mensagem" role="alert">{mensagem}</p>
-        {/* "detail" conta os cliques seguidos: um clique duplo em "Guardar" não pode cair em "Confirmar". */}
+        {/* "detail" conta os cliques seguidos: um clique duplo em "Guardar" não pode cair em "Pagar". */}
         <button className="botao" type="submit" disabled={enviando} onClick={(e) => e.detail > 1 && e.preventDefault()}>
           {rotulo}
         </button>

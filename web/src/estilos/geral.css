@@ -301,6 +301,60 @@ main:focus-visible {
   color: var(--papel);
 }
 
+/* Escolha entre poucas opções */
+.opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.opcoes legend {
+  padding: 0 0 6px;
+  font-weight: 700;
+}
+
+.opcoes label {
+  position: relative;
+}
+
+/* O rádio cobre o rótulo inteiro, invisível: o clique, o foco e as setas continuam sendo dele. */
+.opcoes input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.opcoes label > span {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  min-height: 48px;
+  margin-right: -3px;
+  padding: 0 14px;
+  border: 3px solid var(--tinta);
+  font-weight: 700;
+  font-stretch: var(--media);
+}
+
+.opcoes input:checked + span {
+  background: var(--tinta);
+  color: var(--papel);
+}
+
+.opcoes input:focus-visible + span {
+  position: relative;
+  outline: 3px solid var(--vermelho);
+  outline-offset: 2px;
+}
+
 /* Classificação indicativa */
 .classificacao {
   display: inline-grid;

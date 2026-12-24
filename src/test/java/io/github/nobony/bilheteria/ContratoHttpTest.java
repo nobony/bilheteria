@@ -322,6 +322,62 @@ class ContratoHttpTest {
         assertThat(http.get().uri("/reserva-temporaria").with(user(ana))).hasStatus(204);
     }
 
+    private MockMvcTester.MockMvcRequestBuilder cancelar(UsuarioLogado quem, UUID codigo) {
+        return http.post().uri("/reservas/" + codigo + "/cancelamento").with(user(quem)).with(csrf());
+    }
+
+    private String corpoCom(UUID codigo, String pagamento) {
+        return """
+                {"codigo": "%s", "sessaoId": %d, "assentoIds": [%d], "nomeCliente": "Ana", "pagamento": "%s"}
+                """.formatted(codigo, sessao, assentos.getFirst(), pagamento);
+    }
+
+    @Test
+    void cartaoRecusadoResponde402ENadaEVendido() {
+        assertThat(comprar(corpoCom(UUID.randomUUID(), "recusa"))).hasStatus(402)
+                .bodyJson().extractingPath("$.detail").asString().contains("recusado");
+        assertThat(comprar(corpoCom(UUID.randomUUID(), "fiado"))).hasStatus(400);
+        assertThat(gravadas()).isZero();
+        assertThat(comprar(corpoCom(UUID.randomUUID(), "aprova"))).hasStatus(201);
+    }
+
+    @Test
+    void cancelarExigeLoginECsrfESoADonaConsegue() {
+        UUID codigo = UUID.randomUUID();
+        assertThat(comprar(corpoCom(codigo, "aprova"))).hasStatus(201);
+        String rota = "/reservas/" + codigo + "/cancelamento";
+
+        assertThat(http.post().uri(rota).with(csrf())).hasStatus(401);
+        assertThat(http.post().uri(rota).with(user(ana))).hasStatus(403);
+        assertThat(cancelar(dados.novoUsuario(), codigo)).hasStatus(404);
+        assertThat(cancelar(ana, UUID.randomUUID())).hasStatus(404);
+        assertThat(cancelar(ana, codigo)).hasStatus(204);
+        assertThat(cancelar(ana, codigo)).hasStatus(204);
+    }
+
+    @Test
+    void ingressoContaOPagamentoEOCancelamento() {
+        UUID codigo = UUID.randomUUID();
+        assertThat(comprar(corpoCom(codigo, "aprova"))).hasStatus(201);
+        var antes = assertThat(http.get().uri("/reservas/" + codigo).with(user(ana))).hasStatus(200).bodyJson();
+        antes.extractingPath("$.pago.valorCentavos").isEqualTo(0);
+        antes.extractingPath("$.pago.quando").isNotNull();
+        antes.extractingPath("$.compradoEm").isNotNull();
+        antes.extractingPath("$.canceladoEm").isNull();
+        antes.extractingPath("$.estornadoEm").isNull();
+        antes.extractingPath("$.sessaoCancelada").isEqualTo(false);
+
+        assertThat(cancelar(ana, codigo)).hasStatus(204);
+
+        var depois = assertThat(http.get().uri("/reservas").with(user(ana))).hasStatus(200).bodyJson();
+        depois.extractingPath("$[0].canceladoEm").isNotNull();
+        depois.extractingPath("$[0].estornadoEm").isNotNull();
+        depois.extractingPath("$[0].assentos").asArray().containsExactly("A1");
+        // O código continua em uso: repetir o pedido devolve a compra cancelada, sem comprar de novo.
+        assertThat(comprar(corpoCom(codigo, "aprova"))).hasStatus(201);
+        assertThat(gravadas()).isEqualTo(1);
+    }
+
     private MockMvcTester.MockMvcRequestBuilder guardar(UsuarioLogado quem, String corpo) {
         return http.put().uri("/reserva-temporaria").with(user(quem)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(corpo);
