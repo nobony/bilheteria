@@ -20,6 +20,9 @@ Endereço local: `http://localhost:8080`. Os corpos são JSON, os horários est�
 | `POST` | `/reservas/{codigo}/cancelamento` | login, CSRF | Cancela a compra inteira e estorna |
 | | `/admin/**` | administrador, CSRF | [Cadastro](#administração) |
 | `GET` | `/actuator/health` | | Informa se a aplicação está no ar |
+| `GET` | `/swagger-ui.html` e `/v3/api-docs` | | Referência campo a campo e contrato OpenAPI |
+
+A página em `/swagger-ui.html` mostra cada rota, os campos e os erros, e o "Try it out" já envia o código anti-CSRF. Para as rotas com login, execute antes `POST /conta/entrar` nela. Este arquivo fica com o passo a passo e os exemplos.
 
 As respostas da API levam `Cache-Control: no-store`: o navegador não guarda cópia dos ingressos, que têm o nome de quem comprou.
 
@@ -268,10 +271,15 @@ Os erros da API seguem o formato *problem details* (`application/problem+json`):
 | `412` | O preço não é mais o que a pessoa viu | `O preço desta sessão mudou. Confira o valor novo antes de comprar` |
 | `412` | Outro administrador mudou antes | `Outra pessoa mudou isto antes de você. Nada foi gravado` |
 | `409` | Pelo menos um dos lugares já foi vendido ou está guardado por outra pessoa, ou o código é da compra de outra pessoa | `Assento já reservado para esta sessão` |
+| `429` | [Pedidos demais](#limite-de-pedidos) em pouco tempo | `Muitos pedidos em pouco tempo. Espere ... e tente de novo` |
 | `413` | Corpo acima de 16 KB | `Pedido grande demais` |
 | `415` | O corpo não é JSON | `Content-Type '...' is not supported.` |
 | `503` | O banco não respondeu ou houve disputa de travas | `A bilheteria não conseguiu responder agora. Tente de novo` |
 
 Um pedido de compra recusado com `4xx` não reserva nenhum lugar. **No `503` não dá para saber:** a conexão pode ter caído depois da gravação. Consulte `GET /reservas/{codigo}` ou repita o pedido com o mesmo código.
 
-As mensagens em inglês são as do Spring. O `413` do login vem no formato de erro padrão do Spring Boot, sem `detail`.
+## Limite de pedidos
+
+Os números estão na [decisão 17](decisoes/017-limite-de-pedidos.md). A recusa traz `Retry-After`, em segundos, e não grava nada. Sem o código anti-CSRF, o pedido recebe `403` e não é contado. `POST /conta/sair` não entra no limite.
+
+As mensagens em inglês são as do Spring. O `413` do login, e o `400` de um formulário de login mal codificado, vêm no formato de erro padrão do Spring Boot, sem `detail`.

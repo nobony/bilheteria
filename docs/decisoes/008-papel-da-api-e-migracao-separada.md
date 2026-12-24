@@ -55,7 +55,7 @@ O [pagamento](015-pagamento-simulado.md) não levou para o banco as regras de re
 **Porque o PostgreSQL permite a qualquer papel conectado:**
 
 - trocar a própria senha e a própria configuração. Um "só leitura" gravado ali faria toda compra falhar. O PostgreSQL não tem como proibir; o playbook desfaz os dois na execução seguinte;
-- abrir muitas conexões, segurar travas e gastar processador, até o banco parar de atender. O limite de pedidos da etapa 6 não resolve isso sozinho, porque quem invadiu a API não passa por ele.
+- abrir muitas conexões, segurar travas e gastar processador, até o banco parar de atender. O [limite de pedidos](017-limite-de-pedidos.md) não resolve isso sozinho, porque quem invadiu a API não passa por ele.
 
 **O que nem a migração nem o playbook conferem de novo:** permissões em tabelas, esquemas ou bancos dadas à mão ao papel, antes ou depois da `V3`; poderes e grupos dados depois dela; e bancos criados depois dela, que nascem abertos a todos. O banco de testes é fechado quando os testes rodam a `V3` nele.
 

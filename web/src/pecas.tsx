@@ -125,10 +125,10 @@ export function Aviso({ titulo, children }: AvisoProps) {
   )
 }
 
-export function AvisoDeFalha({ tentarDeNovo }: { tentarDeNovo: () => void }) {
+export function AvisoDeFalha({ tentarDeNovo, motivo }: { tentarDeNovo: () => void; motivo?: string }) {
   return (
     <Aviso titulo="O filme arrebentou">
-      <p role="alert">Não conseguimos falar com a bilheteria. Pode ser a sua conexão ou o nosso servidor.</p>
+      <p role="alert">{motivo || 'Não conseguimos falar com a bilheteria. Pode ser a sua conexão ou o nosso servidor.'}</p>
       <button className="botao" onClick={tentarDeNovo}>Tentar de novo</button>
     </Aviso>
   )

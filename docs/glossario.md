@@ -69,3 +69,6 @@ Um significado para cada termo. Se o código usar outro nome, o código está er
 | **Idempotência** | Repetir a mesma ação dá o mesmo resultado. Vale para o playbook e para a compra com código |
 | **Fuzzing** | Enviar entradas aleatórias e absurdas para ver o que quebra |
 | **Engenharia do caos** | Provocar falhas de propósito para ver se o sistema se recupera |
+| **Limite de pedidos** | Quantos pedidos a API aceita de um endereço ou conta em um intervalo. Passou, responde `429` |
+| **Janela fixa** | O intervalo em que os pedidos são somados. Quando acaba, a soma volta a zero |
+| **OpenAPI** | Formato que descreve uma API para pessoas e ferramentas. O Swagger UI é a página que o mostra |

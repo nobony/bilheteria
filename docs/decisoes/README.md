@@ -18,3 +18,5 @@ Cada arquivo registra uma escolha, o motivo e o que ela custa.
 14. [Reserva temporária do assento](014-reserva-temporaria.md)
 15. [Pagamento simulado](015-pagamento-simulado.md)
 16. [Cancelar não apaga](016-cancelamento-sem-apagar.md)
+17. [Limite de pedidos em memória](017-limite-de-pedidos.md)
+18. [Documentação OpenAPI](018-openapi.md)

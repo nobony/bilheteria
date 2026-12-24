@@ -33,7 +33,7 @@ Se a rede cair no meio da compra, a tela descobre pelo código se ela foi gravad
 
 ## Tecnologias
 
-- **API:** Java 25, Spring Boot 4.2, Spring Security, Spring Session, Flyway
+- **API:** Java 25, Spring Boot 4.2, Spring Security, Spring Session, Flyway, springdoc (OpenAPI)
 - **Banco:** PostgreSQL 18
 - **Telas:** React, TypeScript e Vite
 - **Infraestrutura:** Podman sem root, imagens UBI 10 e Ansible
@@ -202,7 +202,7 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 - [Por onde começar](docs/README.md)
 - [Como foi feito, inclusive o uso de IA](docs/como-foi-feito.md)
 - [Arquitetura](docs/arquitetura.md)
-- [API](docs/api.md)
+- [API](docs/api.md). Com o site no ar, a referência interativa (OpenAPI) fica em `http://localhost:8080/swagger-ui.html`
 - [Testes](docs/testes.md)
 - [Design system](docs/design-system.md)
 - [Decisões](docs/decisoes/README.md)
@@ -211,9 +211,9 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 
 **Antes de publicar na internet, seria preciso resolver:**
 
-- **Sem limite de tentativas.** Um programa pode tentar senhas à vontade, criar contas em massa e sobrecarregar a API: cada login gasta cerca de 55 ms de processador, de propósito. É a etapa 6.
+- **O [limite de pedidos](docs/decisoes/017-limite-de-pedidos.md) é simples.** Zera quando a API reinicia, e nesta instalação todos os visitantes chegam com o mesmo endereço: um abusador esgota a cota dos outros. O uso normal também pesa: cada mapa de lugares aberto consulta cerca de 6 vezes por minuto, e uns 100 mapas de visitantes já gastariam as 600 leituras por minuto (estimativa, não medida com 100). Quem tem muitos endereços ou contas ganha várias cotas, e atrás de um proxy será preciso configurar de onde vem o endereço.
 - **Um cliente pode esgotar a sala.** O limite de seis lugares vale por compra, e nada impede várias compras seguidas.
-- **Dá para segurar lugares sem comprar.** Basta guardar de novo quando o prazo acaba, soltar e guardar outra vez, passar por outra sessão (os três recomeçam os 10 minutos; "Trocar lugares" é soltar e guardar de novo) ou usar várias contas. Com duas abas em sessões diferentes, guardar em uma solta o que a outra tinha. O limite de pedidos vem na etapa 6.
+- **Dá para segurar lugares sem comprar.** Basta guardar de novo quando o prazo acaba, soltar e guardar outra vez, passar por outra sessão (os três recomeçam os 10 minutos; "Trocar lugares" é soltar e guardar de novo) ou usar várias contas. Com duas abas em sessões diferentes, guardar em uma solta o que a outra tinha. O limite de pedidos não impede isso: renovar pede poucos pedidos.
 - **O e-mail não é confirmado.** Dá para criar conta com o endereço de outra pessoa, e o cadastro revela se um e-mail já tem conta.
 - **Não dá para trocar nem recuperar a senha, nem apagar a conta pelo site.** Quem apagar uma conta direto no banco precisa apagar também os acessos dela em `spring_session`; senão, a pessoa continua conectada e recebe erro `500` ao comprar. Senhas comuns também não são recusadas; só o tamanho é conferido.
 - **Uma máquina só, sem HTTPS, e aberta apenas em `127.0.0.1`.** Com HTTPS, a API precisa de `COOKIE_SEGURO=true`, que o playbook ainda não define.
@@ -228,7 +228,7 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 - **Durante a atualização, a API anterior ignora o que está guardado.** O banco continua impedindo a venda dupla.
 - **O pagamento é simulado.** Não há cartão nem dinheiro: a pessoa escolhe se o cartão de mentira aprova ou recusa. O que faltaria para cobrar de verdade está na [decisão 15](docs/decisoes/015-pagamento-simulado.md).
 - **Cancela-se a compra inteira,** só antes do horário da sessão, e até 10 compras por conta em 24 horas. Não dá para cancelar um lugar só nem trocar de lugar ou de sessão.
-- **Com várias contas ainda dá para encher o banco** comprando e cancelando. O limite de pedidos vem na etapa 6.
+- **Com várias contas ainda dá para encher o banco** comprando e cancelando. O limite de pedidos só reduz a velocidade.
 - **"Meus ingressos" não tem paginação:** vem tudo de uma vez.
 - **Voltar à versão anterior depois de um cancelamento** mostraria o ingresso cancelado como válido e o lugar como ocupado. Durante a atualização, a API anterior também os mostra assim.
 - **O cadastro é simples.** De uma sessão só muda o preço, e de uma sala não muda nada: para corrigir, cancela-se ou arquiva-se e cria-se outra. Não dá para repetir uma sessão em vários dias de uma vez, apagar um rascunho nem enviar a imagem de um cartaz. Se o acesso vence no meio de um formulário da cabine, o que não foi salvo se perde.
@@ -238,3 +238,5 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 ## Licenças de terceiros
 
 A fonte [Archivo](https://github.com/Omnibus-Type/Archivo) é distribuída junto com o site sob a SIL Open Font License 1.1. O texto está em `web/public/licencas/archivo-OFL.txt` e, no site, em `/licencas/archivo-OFL.txt`.
+
+A página da documentação usa o [springdoc-openapi](https://github.com/springdoc/springdoc-openapi) e o [Swagger UI](https://github.com/swagger-api/swagger-ui), dentro da imagem, sob a Apache License 2.0.

@@ -87,6 +87,10 @@ export const envio = (corpo: unknown, method: 'POST' | 'PUT' | 'DELETE' = 'POST'
   body: corpo instanceof URLSearchParams ? corpo.toString() : JSON.stringify(corpo),
 })
 
+/** A recusa por excesso de pedidos já vem explicada. Para as outras falhas, a tela tem o próprio texto. */
+export const motivoDoLimite = (erro: unknown) =>
+  erro instanceof ErroApi && erro.status === 429 ? `${erro.message}.` : ''
+
 export async function chamar<T>(url: string, opcoes?: RequestInit): Promise<T> {
   const semResposta = () => {
     throw new ErroApi(0, 'Não foi possível falar com a bilheteria')
@@ -179,15 +183,20 @@ export const soltarLugares = () => chamar<null>('/reserva-temporaria', envio({},
 export function useCatalogo() {
   const [catalogo, setCatalogo] = useState<{ eventos: Evento[]; sessoes: Sessao[] }>()
   const [falhou, setFalhou] = useState(false)
+  const [motivo, setMotivo] = useState('')
 
   const carregar = useCallback(() => {
     setFalhou(false)
+    setMotivo('')
     Promise.all([chamar<Evento[]>('/eventos'), chamar<Sessao[]>('/sessoes')])
       .then(([eventos, sessoes]) => setCatalogo({ eventos, sessoes }))
-      .catch(() => setFalhou(true))
+      .catch((erro) => {
+        setFalhou(true)
+        setMotivo(motivoDoLimite(erro))
+      })
   }, [])
 
   useEffect(carregar, [carregar])
 
-  return { catalogo, falhou, carregar }
+  return { catalogo, falhou, motivo, carregar }
 }
