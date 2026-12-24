@@ -42,6 +42,6 @@ Um filtro pequeno (`LimiteDePedidos`), na cadeia do Spring Security, **depois da
 - **Bucket4j:** pronto e com mais recursos, mas é uma dependência e um modelo (balde de fichas) para explicar; aqui bastam contar e zerar.
 - **Proxy na frente (nginx, HAProxy):** barra mais cedo, mas não sabe qual é a conta, e hoje não há proxy.
 - **Tabela no PostgreSQL:** vale para várias cópias, mas cada pedido viraria uma escrita no banco, justo quando ele precisa de folga.
-- **Redis:** resolve várias cópias e reinício; fica para a etapa 7, se houver ganho.
+- **Redis:** resolve várias cópias e reinício, que hoje não são problema: veja a [decisão 19](019-redis.md).
 - **Travar a conta por e-mail:** para a tentativa de senha, mas deixa qualquer um bloquear o dono.
 - **Janela deslizante:** sem o dobro na virada, porém guarda mais por chave e é mais difícil de explicar.

@@ -11,7 +11,7 @@ Cada etapa concluída tem um registro: o problema, o que mudou, o que as revisõ
 | 4 | [Reserva temporária do assento, com expiração](04-reserva-temporaria.md) | concluída |
 | 5 | [Pagamento simulado, cancelamento e histórico](05-pagamento.md) | concluída |
 | 6 | [Documentação OpenAPI e limite de pedidos por cliente](06-openapi-e-limites.md) | concluída |
-| 7 | Redis, só onde houver ganho medido | a fazer |
+| 7 | [Redis, só onde houver ganho medido](07-redis.md) | concluída |
 | 8 | Testes automáticos das telas, a começar pelos [casos da etapa 2](02-login.md#o-que-ficou-de-fora) | a fazer |
 | 9 | Teste de carga com 500 usuários em k6 | a fazer |
 | 10 | Volta à versão anterior, início automático e backup | a fazer |

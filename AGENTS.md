@@ -36,6 +36,7 @@ Site e API de venda de ingressos de cinema e teatro. Projeto de estudo, em portu
 | Cores, letras e o que evitar no visual | [docs/design-system.md](docs/design-system.md) |
 | Implantação | `ansible/roles/bilheteria` e `Containerfile` |
 | Motivo de uma escolha | [docs/decisoes](docs/decisoes/README.md) |
+| Medições de desempenho e como repetir | [medicoes](medicoes/redis/README.md) |
 | O que já foi feito e o que falta | [docs/etapas](docs/etapas/README.md) |
 | Significado de um termo | [docs/glossario.md](docs/glossario.md) |
 
