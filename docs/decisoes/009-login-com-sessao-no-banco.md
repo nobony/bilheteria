@@ -32,6 +32,6 @@ As telas e a API têm a mesma origem ([decisão 6](006-telas-na-mesma-imagem.md)
 - **Acesso na memória da API, que é o padrão:** menos tabelas, mas toda atualização desconectaria todo mundo, e duas cópias da API não se entenderiam.
 - **Guardar só o número da conta e buscar o resto a cada pedido:** o conteúdo seria mais simples, mas ele passaria pela mesma leitura de objetos Java, então o filtro continuaria necessário, com mais uma peça própria no lugar da do Spring.
 - **Guardar o acesso em JSON:** evita objetos Java, mas pede configuração do Jackson para cada classe do Spring Security e SQL próprio para gravar.
-- **Redis:** mais rápido, mas é mais um container para manter. A etapa 7 decide com medição.
+- **Redis:** um container a mais para manter. A etapa 7 mediu e não o adotou: veja a [decisão 19](019-redis.md).
 - **Login com Google ou parecido:** dispensa guardar senha, mas depende de cadastro em um serviço externo e não funciona em uma instalação só local.
 - **`SameSite=Lax`, que é o padrão:** não envia o cookie em um `POST` vindo de outro site, mas envia ao seguir um link. As telas buscam os dados depois de abrir, então o `Strict` não atrapalha nada.

@@ -195,6 +195,7 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 | `.github/workflows/ci.yml` | Verificações automáticas |
 | `AGENTS.md` | Regras, comandos e armadilhas para quem vai mexer |
 | `scripts/` | Verificação da imagem e da documentação |
+| `medicoes/` | Medições de desempenho: roteiros, resultados e como repetir |
 | `docs/` | Arquitetura, API, testes, design system e decisões |
 
 ## Documentação

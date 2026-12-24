@@ -33,4 +33,5 @@ Cada fato mora em um lugar só, e os outros apontam para ele.
 | Como as peças funcionam hoje | `docs/arquitetura.md` e `docs/api.md` |
 | Por que foi escolhido assim | `docs/decisoes/` |
 | O que aconteceu em uma etapa | `docs/etapas/` |
+| Resultados de medições e os roteiros para repetir | `medicoes/` |
 | Regra ou armadilha para quem vai mexer | `AGENTS.md` |

@@ -1,0 +1,86 @@
+--- a/pom.xml
++++ b/pom.xml
+@@ -45,6 +45,10 @@
+ 		<dependency>
+ 			<groupId>org.springframework.boot</groupId>
+ 			<artifactId>spring-boot-starter-security</artifactId>
++		</dependency>
++		<dependency>
++			<groupId>org.springframework.boot</groupId>
++			<artifactId>spring-boot-starter-data-redis</artifactId>
+ 		</dependency>
+ 		<dependency>
+ 			<groupId>org.springframework.boot</groupId>
+--- a/src/main/java/io/github/nobony/bilheteria/CatalogoController.java
++++ b/src/main/java/io/github/nobony/bilheteria/CatalogoController.java
+@@ -1,8 +1,7 @@
+ package io.github.nobony.bilheteria;
+ 
+-import java.util.List;
+-
+ import org.springframework.web.bind.annotation.GetMapping;
++import tools.jackson.databind.json.JsonMapper;
+ import org.springframework.web.bind.annotation.RestController;
+ 
+ @RestController
+@@ -10,17 +9,22 @@
+ 
+     private final CatalogoRepository catalogo;
+ 
+-    CatalogoController(CatalogoRepository catalogo) {
++    private final CacheDoCatalogo cache;
++    private final JsonMapper json;
++
++    CatalogoController(CatalogoRepository catalogo, CacheDoCatalogo cache, JsonMapper json) {
+         this.catalogo = catalogo;
++        this.cache = cache;
++        this.json = json;
+     }
+ 
+-    @GetMapping("/eventos")
+-    List<CatalogoRepository.Evento> eventos() {
+-        return catalogo.listarEventos();
++    @GetMapping(path = "/eventos", produces = "application/json")
++    String eventos() {
++        return cache.buscar("eventos", () -> json.writeValueAsString(catalogo.listarEventos()));
+     }
+ 
+-    @GetMapping("/sessoes")
+-    List<CatalogoRepository.Sessao> sessoes() {
+-        return catalogo.listarSessoes();
++    @GetMapping(path = "/sessoes", produces = "application/json")
++    String sessoes() {
++        return cache.buscar("sessoes", () -> json.writeValueAsString(catalogo.listarSessoes()));
+     }
+ }
+--- /dev/null
++++ b/src/main/java/io/github/nobony/bilheteria/CacheDoCatalogo.java
+@@ -0,0 +1,28 @@
++package io.github.nobony.bilheteria;
++
++import java.time.Duration;
++import java.util.function.Supplier;
++
++import org.springframework.data.redis.core.StringRedisTemplate;
++import org.springframework.stereotype.Component;
++
++/** Protótipo da etapa 7: o JSON do catálogo fica 5 s no Redis. */
++@Component
++class CacheDoCatalogo {
++
++    private final StringRedisTemplate redis;
++
++    CacheDoCatalogo(StringRedisTemplate redis) {
++        this.redis = redis;
++    }
++
++    String buscar(String chave, Supplier<String> consulta) {
++        String guardado = redis.opsForValue().get("catalogo:" + chave);
++        if (guardado != null) {
++            return guardado;
++        }
++        String novo = consulta.get();
++        redis.opsForValue().set("catalogo:" + chave, novo, Duration.ofSeconds(5));
++        return novo;
++    }
++}

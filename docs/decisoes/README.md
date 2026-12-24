@@ -20,3 +20,4 @@ Cada arquivo registra uma escolha, o motivo e o que ela custa.
 16. [Cancelar não apaga](016-cancelamento-sem-apagar.md)
 17. [Limite de pedidos em memória](017-limite-de-pedidos.md)
 18. [Documentação OpenAPI](018-openapi.md)
+19. [Sem Redis](019-redis.md)
