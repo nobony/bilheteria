@@ -72,7 +72,7 @@ const ESPERA_MS = 20_000
 const codigoCsrf = () => document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? ''
 
 /** Todo envio leva o código anti-CSRF. O login vai como formulário; o resto, como JSON. */
-export const envio = (corpo: unknown, method: 'POST' | 'PUT' = 'POST'): RequestInit => ({
+export const envio = (corpo: unknown, method: 'POST' | 'PUT' | 'DELETE' = 'POST'): RequestInit => ({
   method,
   headers: {
     'Content-Type': corpo instanceof URLSearchParams ? 'application/x-www-form-urlencoded' : 'application/json',
@@ -144,6 +144,22 @@ export async function reservar(
   const resposta = await chamar<{ codigo: string } | null>('/reservas', pedido)
   if (resposta?.codigo !== codigo) throw new ErroApi(0, 'A resposta não confirma a compra')
 }
+
+/** Os lugares guardados para quem está conectado. "segundos" é o que resta, contado pelo relógio da bilheteria. */
+export interface ReservaTemporaria {
+  sessaoId: number
+  assentoIds: number[]
+  segundos: number
+}
+
+/** Devolve null se não há nada guardado. */
+export const buscarReservaTemporaria = () => chamar<ReservaTemporaria | null>('/reserva-temporaria')
+
+/** Substitui o que a pessoa tinha guardado antes. */
+export const guardarLugares = (sessaoId: number, assentoIds: number[]) =>
+  chamar<ReservaTemporaria>('/reserva-temporaria', envio({ sessaoId, assentoIds }, 'PUT'))
+
+export const soltarLugares = () => chamar<null>('/reserva-temporaria', envio({}, 'DELETE'))
 
 /** Eventos e sessões à venda. Várias telas usam os dois juntos. */
 export function useCatalogo() {

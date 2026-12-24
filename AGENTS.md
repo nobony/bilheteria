@@ -24,6 +24,7 @@ Site e API de venda de ingressos de cinema e teatro. Projeto de estudo, em portu
 | Procuro | Está em |
 |---|---|
 | Regras da compra | `ReservaService.java` e `ReservaRepository.java`, em `src/main/java` |
+| Lugares guardados antes da compra | `ReservaTemporariaService.java` e `ReservaTemporariaRepository.java` |
 | Regras do cadastro | `AdministracaoService.java` e a migração `V5__administracao.sql` |
 | Quem pode chamar o quê, login e CSRF | `Seguranca.java` |
 | Tabelas | `src/main/resources/db/migration` |
@@ -60,6 +61,8 @@ As demais pastas estão no mapa do [README](README.md#mapa-das-pastas).
 - **Rota de tela nova** precisa entrar também em `PaginasController` e na lista pública de `Seguranca`. Rota da API que não está em `Seguranca` exige login. Caminho novo da API entra também no `proxy` de `web/vite.config.ts`.
 - **`demo.sql` roda a cada playbook, em bancos onde um administrador já mexeu.** Ele só acrescenta: veja a [decisão 13](docs/decisoes/013-demonstracao-nao-desfaz.md).
 - **`sessao.duracao_min` é preenchida por gatilho.** Quem cria uma sessão, mesmo em um teste, não escreve nela. Duas sessões de teste na mesma sala precisam estar longe uma da outra.
+- **Linha vencida em `reserva_temporaria` continua na tabela.** Toda consulta a ela precisa de `expira_em > now()`.
+- **Guardar lugares é um comando por lugar, em ordem, parando no primeiro que falhar.** Juntar tudo em um comando traz *deadlock*: [decisão 14](docs/decisoes/014-reserva-temporaria.md).
 - **Toda consulta de sessão à venda precisa de `not cancelada`.**
 - **`/admin` é a API; as telas ficam em `/cabine`.**
 - **O perfil `migracao` não tem servidor web.** Uma peça que depende dele precisa de `@ConditionalOnWebApplication`, ou a migração não inicia. Os testes em Java não pegam isso; o `testar-imagem.sh`, sim.

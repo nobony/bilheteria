@@ -15,3 +15,4 @@ Cada arquivo registra uma escolha, o motivo e o que ela custa.
 11. [Cadastro pela API, sem apagar nada](011-cadastro-sem-apagar.md)
 12. [Sessões que não se sobrepõem na mesma sala](012-sala-sem-sobreposicao.md)
 13. [A demonstração não desfaz o que o administrador mudou](013-demonstracao-nao-desfaz.md)
+14. [Reserva temporária do assento](014-reserva-temporaria.md)

@@ -261,6 +261,77 @@ class ContratoHttpTest {
         assertThat(comprar(pedido.formatted(sessao, assentos.getFirst(), 4000))).hasStatus(404);
     }
 
+    @Test
+    void guardarLugaresExigeLoginECsrf() {
+        String pedido = guarda(assentos.subList(0, 1));
+
+        assertThat(http.put().uri("/reserva-temporaria").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(pedido)).hasStatus(401);
+        assertThat(http.put().uri("/reserva-temporaria").with(user(ana)).contentType(MediaType.APPLICATION_JSON)
+                .content(pedido)).hasStatus(403);
+        assertThat(http.get().uri("/reserva-temporaria")).hasStatus(401);
+        assertThat(http.delete().uri("/reserva-temporaria").with(csrf())).hasStatus(401);
+        assertThat(http.delete().uri("/reserva-temporaria").with(user(ana))).hasStatus(403);
+    }
+
+    @Test
+    void guardaConsultaESoltaOsLugares() {
+        assertThat(http.get().uri("/reserva-temporaria").with(user(ana))).hasStatus(204);
+
+        assertThat(guardar(ana, guarda(assentos.subList(0, 2)))).hasStatus(200).bodyJson()
+                .isLenientlyEqualTo("""
+                        {"sessaoId": %d, "assentoIds": %s, "segundos": 600}"""
+                        .formatted(sessao, assentos.subList(0, 2)));
+        assertThat(http.get().uri("/reserva-temporaria").with(user(ana))).hasStatus(200)
+                .bodyJson().extractingPath("$.assentoIds").asArray().hasSize(2);
+
+        assertThat(http.delete().uri("/reserva-temporaria").with(user(ana)).with(csrf())).hasStatus(204);
+        assertThat(http.delete().uri("/reserva-temporaria").with(user(ana)).with(csrf())).hasStatus(204);
+        assertThat(http.get().uri("/reserva-temporaria").with(user(ana))).hasStatus(204);
+    }
+
+    /** O mapa é público, mostra ocupado a quem não guardou e não diz quem foi. */
+    @Test
+    void mapaMostraOGuardadoComoOcupadoSoAOsOutros() {
+        guardar(ana, guarda(assentos.subList(0, 1))).exchange();
+        String mapa = "/sessoes/" + sessao + "/assentos";
+
+        assertThat(http.get().uri(mapa)).bodyJson().extractingPath("$[0]").asMap()
+                .containsOnlyKeys("id", "nome", "ocupado").containsEntry("ocupado", true);
+        assertThat(http.get().uri(mapa).with(user(dados.novoUsuario())))
+                .bodyJson().extractingPath("$[0].ocupado").isEqualTo(true);
+        assertThat(http.get().uri(mapa).with(user(ana))).bodyJson().extractingPath("$[0].ocupado").isEqualTo(false);
+    }
+
+    @Test
+    void lugarGuardadoPorOutraPessoaResponde409NaGuardaENaCompra() {
+        guardar(dados.novoUsuario(), guarda(assentos.subList(0, 1))).exchange();
+
+        assertThat(guardar(ana, guarda(assentos.subList(0, 2)))).hasStatus(409);
+        assertThat(comprar(corpo(UUID.randomUUID(), assentos.subList(0, 1), "Ana"))).hasStatus(409);
+        assertThat(gravadas()).isZero();
+    }
+
+    @Test
+    void guardaForaDaRegraERecusada() {
+        assertThat(guardar(ana, guarda(assentos))).as("sete lugares").hasStatus(400);
+        assertThat(guardar(ana, guarda(List.of()))).as("nenhum lugar").hasStatus(400);
+        assertThat(guardar(ana, "{\"assentoIds\": [1]}")).as("sem sessão").hasStatus(400);
+        assertThat(guardar(ana, "{\"sessaoId\": 0, \"assentoIds\": [1]}")).as("sessão que não existe").hasStatus(404);
+        assertThat(guardar(ana, guarda(assentos.subList(0, 1))).accept(MediaType.TEXT_HTML)).hasStatus(406);
+        assertThat(http.get().uri("/reserva-temporaria").with(user(ana))).hasStatus(204);
+    }
+
+    private MockMvcTester.MockMvcRequestBuilder guardar(UsuarioLogado quem, String corpo) {
+        return http.put().uri("/reserva-temporaria").with(user(quem)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(corpo);
+    }
+
+    private String guarda(List<Long> lugares) {
+        return """
+                {"sessaoId": %d, "assentoIds": %s}""".formatted(sessao, lugares);
+    }
+
     private MockMvcTester.MockMvcRequestBuilder comprar(String corpo) {
         return http.post().uri("/reservas").with(user(ana)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(corpo);
     }

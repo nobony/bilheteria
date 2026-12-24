@@ -32,6 +32,8 @@ class ReservaController {
     static final String NOME =
             "[^\\p{L}\\p{Cc}\\p{Cf}\\p{Cs}]*\\p{L}[^\\p{Cc}\\p{Cf}\\p{Cs}]*";
 
+    static final String LUGAR_OCUPADO = "Assento já reservado para esta sessão";
+
     record NovaReserva(
             UUID codigo,
             @NotNull Long sessaoId,
@@ -54,8 +56,10 @@ class ReservaController {
     }
 
     @GetMapping("/sessoes/{sessaoId}/assentos")
-    List<ReservaRepository.AssentoDaSessao> listar(@PathVariable("sessaoId") long sessaoId) {
-        var assentos = reservas.listarAssentos(sessaoId);
+    List<ReservaRepository.AssentoDaSessao> listar(@PathVariable("sessaoId") long sessaoId,
+            @AuthenticationPrincipal UsuarioLogado usuario) {
+        // A rota é pública: sem login, o usuário chega nulo.
+        var assentos = reservas.listarAssentos(sessaoId, usuario == null ? null : usuario.id());
         if (assentos.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Sessão não encontrada");
         }
@@ -72,7 +76,7 @@ class ReservaController {
                     pedido.nomeCliente().strip(), pedido.precoCentavos());
             return new ReservaCriada(codigo);
         } catch (DuplicateKeyException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Assento já reservado para esta sessão");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, LUGAR_OCUPADO);
         }
     }
 

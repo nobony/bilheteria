@@ -19,9 +19,9 @@ class ConferenciaDoBanco {
     @PostConstruct
     void conferir() {
         try {
-            // sessao.cancelada nasceu na última migração. Uma migração nova que a API exija precisa mudar esta linha.
+            // A tabela reserva_temporaria nasceu na última migração. Uma migração nova que a API exija precisa mudar esta linha.
             jdbc.sql("select sessao.cancelada from evento, sala, assento, sessao, reserva, usuario, spring_session,"
-                    + " spring_session_attributes limit 0").query().listOfRows();
+                    + " spring_session_attributes, reserva_temporaria limit 0").query().listOfRows();
         } catch (DataAccessException e) {
             throw new IllegalStateException("""
                     O banco não está pronto para a API. Confira se ele está no ar, se as migrações já rodaram \

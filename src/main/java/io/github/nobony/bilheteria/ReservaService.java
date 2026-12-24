@@ -13,9 +13,11 @@ import org.springframework.web.server.ResponseStatusException;
 class ReservaService {
 
     private final ReservaRepository reservas;
+    private final ReservaTemporariaService temporarias;
 
-    ReservaService(ReservaRepository reservas) {
+    ReservaService(ReservaRepository reservas, ReservaTemporariaService temporarias) {
         this.reservas = reservas;
+        this.temporarias = temporarias;
     }
 
     /**
@@ -33,6 +35,9 @@ class ReservaService {
             // A compra é de outra pessoa. O erro é o mesmo de um lugar ocupado, para a resposta não contar isso.
             throw new DuplicateKeyException("Código de outra compra");
         }
+        // Comprar passa primeiro por guardar, na mesma transação: quem não tinha guardado consegue se o lugar
+        // estiver livre, e não passa na frente de quem guardou.
+        temporarias.guardar(usuarioId, sessaoId, assentoIds);
         int gravados = reservas.reservar(codigo, usuarioId, sessaoId, assentoIds, nomeCliente, precoVisto);
         if (gravados != assentoIds.size()) {
             // As duas exceções desfazem a transação, inclusive os assentos que chegaram a ser gravados.
@@ -42,5 +47,6 @@ class ReservaService {
             }
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Sessão encerrada ou assento não encontrado");
         }
+        temporarias.soltar(usuarioId);
     }
 }

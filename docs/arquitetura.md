@@ -42,12 +42,17 @@ erDiagram
     sala ||--o{ assento : tem
     sessao ||--o{ reserva : vende
     assento ||--o{ reserva : ocupa
+    sessao ||--o{ reserva_temporaria : tem
+    assento ||--o{ reserva_temporaria : guarda
+    usuario ||--o{ reserva_temporaria : guarda
     usuario |o--o{ reserva : compra
     usuario ||--o{ registro_admin : muda
     spring_session ||--o{ spring_session_attributes : guarda
 ```
 
 Uma compra de três lugares grava três linhas em `reserva`, com o mesmo `codigo` e o mesmo `usuario_id`. As compras de antes das contas e as da demonstração têm `usuario_id` nulo.
+
+`reserva_temporaria` tem os lugares guardados enquanto a pessoa decide, uma linha por lugar, com a hora em que vence. Não é venda.
 
 `registro_admin` guarda o que cada administrador mudou. `spring_session` guarda quem está conectado. Não confunda com `sessao`, que é a do filme.
 
@@ -56,7 +61,7 @@ Uma compra de três lugares grava três linhas em `reserva`, com o mesmo `codigo
 | Papel | Quem usa | O que pode |
 |---|---|---|
 | `bilheteria` | O container de migração e a manutenção (`podman exec`) | Tudo: é o dono das tabelas e superusuário |
-| `bilheteria_api` | A API | Ler `evento`, `sala`, `assento`, `sessao`, `reserva` e `usuario`, e escrever só o que está na tabela abaixo |
+| `bilheteria_api` | A API | Ler `evento`, `sala`, `assento`, `sessao`, `reserva`, `reserva_temporaria` e `usuario`, e escrever só o que está na tabela abaixo |
 
 O que `bilheteria_api` escreve:
 
@@ -67,11 +72,12 @@ O que `bilheteria_api` escreve:
 | `assento` | `sala_id` e `nome` | nada |
 | `sessao` | evento, sala, horário e preço | preço, `cancelada` e `versao` |
 | `reserva` | tudo | nada |
+| `reserva_temporaria` | tudo | `usuario_id` e `expira_em`, e também apaga |
 | `usuario` | tudo, menos `papel` | nada |
 | `registro_admin` | quem e o quê. Não lê | nada |
 | `spring_session` e `spring_session_attributes` | tudo | tudo, e também apaga |
 
-Fora das duas tabelas de acesso, a API não apaga nada. Também não altera reservas, não cria administradores e não cria tabelas. Uma tabela nova nasce fechada para ela: a migração que a cria precisa dar a permissão, e `PermissoesDaApiTest` precisa ser atualizado junto. O motivo está na [decisão 8](decisoes/008-papel-da-api-e-migracao-separada.md).
+Fora das duas tabelas de acesso e de `reserva_temporaria`, a API não apaga nada. Também não altera reservas, não cria administradores e não cria tabelas. Uma tabela nova nasce fechada para ela: a migração que a cria precisa dar a permissão, e `PermissoesDaApiTest` precisa ser atualizado junto. O motivo está na [decisão 8](decisoes/008-papel-da-api-e-migracao-separada.md).
 
 ## Migração
 
@@ -84,7 +90,7 @@ Isso acontece em um passo separado, antes de a API nova subir. O playbook roda a
 3. com o perfil `demo` ligado, cria a programação fictícia dos próximos 30 dias;
 4. termina, com código 0 se deu certo.
 
-A API sobe com o Flyway desligado. Ao iniciar, `ConferenciaDoBanco` tenta ler as tabelas que usa e uma coluna da `V5`. Se não consegue, a API para e escreve o motivo no log. Isso pega um banco vazio ou parado em uma versão anterior à `V5`. Uma migração futura que a API exija precisa atualizar essa consulta.
+A API sobe com o Flyway desligado. Ao iniciar, `ConferenciaDoBanco` tenta ler as tabelas que usa, inclusive a da `V6`. Se não consegue, a API para e escreve o motivo no log. Isso pega um banco vazio ou parado em uma versão anterior à `V6`. Uma migração futura que a API exija precisa atualizar essa consulta.
 
 Como a API anterior continua atendendo durante a migração, cada migração precisa ser compatível com ela. Acrescentar é seguro; apagar ou renomear uma coluna em uso pede dois passos, em versões diferentes.
 
@@ -137,9 +143,10 @@ Os motivos estão nas decisões [11](decisoes/011-cadastro-sem-apagar.md) e [12]
 2. O Spring Security confere o código anti-CSRF e quem está conectado. Sem isso, a resposta é `403` ou `401`, e nada é gravado.
 3. `LimiteDoCorpo` recusa corpos acima de 16 KB, e `ReservaController` valida o pedido: de 1 a 6 lugares e nome com até 80 caracteres, com ao menos uma letra e sem caracteres invisíveis.
 4. `ReservaService` abre a transação e procura uma compra da pessoa com o mesmo código. Se já existe, devolve o código e para aqui. Se o código é da compra de outra pessoa, recusa com `409`.
-5. `ReservaRepository` grava todos os lugares com um único `INSERT`. O comando só encontra lugares da sala daquela sessão, só se ela não foi cancelada nem começou, se o evento está publicado e se o preço é o que a pessoa viu.
-6. O serviço compara quantos lugares foram gravados com quantos foram pedidos. Se faltou algum, desfaz tudo e responde `404`, ou `412` se foi o preço que mudou.
-7. Se deu certo, a API responde `201` com o código.
+5. `ReservaTemporariaService` guarda os lugares pedidos, do mesmo jeito que o botão "Guardar lugares". Se um foi vendido ou é de outra pessoa, recusa com `409`.
+6. `ReservaRepository` grava todos os lugares com um único `INSERT`. O comando só encontra lugares da sala daquela sessão, só se ela não foi cancelada nem começou, se o evento está publicado e se o preço é o que a pessoa viu.
+7. O serviço compara quantos lugares foram gravados com quantos foram pedidos. Se faltou algum, desfaz tudo e responde `404`, ou `412` se foi o preço que mudou.
+8. Se deu certo, a reserva temporária é apagada e a API responde `201` com o código.
 
 ## Quando a resposta não chega
 
@@ -175,17 +182,19 @@ sequenceDiagram
 
     Ana->>API: POST /reservas (A10)
     Bruno->>API: POST /reservas (A10)
-    API->>DB: INSERT A10 (Ana)
-    API->>DB: INSERT A10 (Bruno)
+    API->>DB: guarda A10 (Ana)
+    API->>DB: guarda A10 (Bruno)
     Note over DB: O pedido de Bruno espera:<br/>já existe um A10 sendo gravado
-    API->>DB: COMMIT (Ana)
+    API->>DB: vende A10 e COMMIT (Ana)
     DB-->>API: gravado
     API-->>Ana: 201 e o código
-    DB-->>API: erro: viola reserva_assento_unico
+    DB-->>API: A10 já vendido
     API-->>Bruno: 409 Assento já reservado
 ```
 
 Se a compra de Ana falhasse antes do `COMMIT`, a de Bruno seguiria e seria gravada.
+
+A guarda evita que as duas compras cheguem juntas à venda, mas quem garante que o lugar não é vendido duas vezes continua sendo a restrição `reserva_assento_unico`.
 
 Os lugares são gravados sempre em ordem de `id`. Assim, duas compras com lugares em comum disputam esses lugares na mesma ordem, o que evita que uma fique esperando a outra em círculo (*deadlock*). O `demo.sql` segue a mesma ordem.
 

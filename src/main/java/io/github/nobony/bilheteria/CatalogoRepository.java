@@ -37,8 +37,12 @@ class CatalogoRepository {
     List<Sessao> listarSessoes() {
         return jdbc.sql("""
                 select s.id, s.evento_id, sa.nome as sala, sa.tipo as sala_tipo, s.horario, s.preco_centavos,
-                       (select count(*) from assento a where a.sala_id = s.sala_id)
-                     - (select count(*) from reserva r where r.sessao_id = s.id) as livres
+                       -- Descontam o vendido e o guardado. O "greatest" evita número negativo se um lugar
+                       -- aparecer nas duas contas.
+                       greatest(0, (select count(*) from assento a where a.sala_id = s.sala_id)
+                     - (select count(*) from reserva r where r.sessao_id = s.id)
+                     - (select count(*) from reserva_temporaria t
+                        where t.sessao_id = s.id and t.expira_em > now())) as livres
                 from sessao s
                 join sala sa on sa.id = s.sala_id
                 join evento e on e.id = s.evento_id

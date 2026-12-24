@@ -46,6 +46,7 @@ O componente `Linha` recebe a largura e a altura que o texto deve ocupar, escolh
 - **Mapa** (`mapa.tsx`): serve para qualquer sala de até 20 por 20. O corredor corta a fileira ao meio, a partir de 6 lugares, e a curva do teatro sobe no máximo 42px. Cada lugar é um botão com nome completo, como "Fileira C, lugar 7, ocupado". O Tab entra uma vez e as setas andam. No celular os lugares têm 44px e o mapa rola dentro da própria caixa.
 - **Estados do lugar**: livre é cheio e com número; escolhido é vermelho, com contorno e número sublinhado; ocupado é vazado, riscado e sem número. Dá para distinguir sem ver cor.
 - **Canhoto**: o resumo da compra já tem a forma do ingresso.
+- **Relógio da reserva**: no canhoto, entre duas linhas pretas, o tempo que resta em números vermelhos e estreitos. O leitor de tela não anuncia cada segundo: só quando falta um minuto e quando o tempo acaba.
 - **Ingresso**: na impressão, fundo e navegação somem e o picote vira linha de corte. Não há código de barras, porque nenhum leitor o usaria.
 - **Guichê** (`telas/Conta.tsx`): entrar e criar conta são um ingresso em três partes. O letreiro em fundo escuro diz "Pode entrar" ou "Seu nome na porta", o meio é o formulário e o canhoto leva à outra tela.
 - **Campo**: rótulo em cima e uma linha de preencher, como em formulário de papel. Em foco, a linha fica vermelha e dobra de espessura. O erro aparece em uma faixa escura acima do botão, em texto.

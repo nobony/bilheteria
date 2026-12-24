@@ -7,6 +7,9 @@ Endereço local: `http://localhost:8080`. Os corpos são JSON, os horários est�
 | `GET` | `/eventos` | | Lista os eventos publicados que ainda têm sessão |
 | `GET` | `/sessoes` | | Lista as próximas sessões de todos os eventos |
 | `GET` | `/sessoes/{sessaoId}/assentos` | | Lista os lugares de uma sessão de evento publicado |
+| `PUT` | `/reserva-temporaria` | login, CSRF | Guarda de 1 a 6 lugares por 10 minutos |
+| `GET` | `/reserva-temporaria` | login | Diz o que está guardado para quem está conectado |
+| `DELETE` | `/reserva-temporaria` | login, CSRF | Solta os lugares guardados |
 | `POST` | `/conta` | CSRF | Cria uma conta de cliente |
 | `GET` | `/conta` | | Diz quem está conectado |
 | `POST` | `/conta/entrar` | CSRF | Entra |
@@ -23,7 +26,7 @@ As respostas da API levam `Cache-Control: no-store`: o navegador não guarda có
 
 ## Conta e login
 
-O login é lembrado por um cookie. Todo `POST` precisa também do código anti-CSRF: ele chega no cookie `XSRF-TOKEN`, em qualquer resposta, e volta no cabeçalho `X-XSRF-TOKEN`. Ele muda ao entrar e ao sair, então leia o cookie a cada envio.
+O login é lembrado por um cookie. Todo `POST`, `PUT` e `DELETE` precisa também do código anti-CSRF: ele chega no cookie `XSRF-TOKEN`, em qualquer resposta, e volta no cabeçalho `X-XSRF-TOKEN`. Ele muda ao entrar e ao sair, então leia o cookie a cada envio.
 
 ```bash
 curl -s -c cookies -b cookies http://localhost:8080/conta   # recebe o XSRF-TOKEN
@@ -86,7 +89,7 @@ curl -s -c cookies -b cookies http://localhost:8080/conta   # recebe o XSRF-TOKE
 ]
 ```
 
-Em ordem de horário. Sessões que já começaram ou foram canceladas não aparecem.
+Em ordem de horário. Sessões que já começaram ou foram canceladas não aparecem. `livres` desconta os lugares vendidos e os guardados, inclusive os de quem está perguntando.
 
 ## `GET /sessoes/{sessaoId}/assentos`
 
@@ -97,9 +100,34 @@ Em ordem de horário. Sessões que já começaram ou foram canceladas não apare
 ]
 ```
 
+`ocupado` quer dizer vendido ou guardado por outra pessoa. Quem está conectado vê como livres os lugares que guardou, e a resposta nunca diz quem guardou.
+
 Uma sessão que não existe, cancelada ou de um evento não publicado devolve `404`. Uma sessão que já começou ainda mostra o mapa, mas não vende.
 
+## `/reserva-temporaria`
+
+```json
+{"sessaoId": 39, "assentoIds": [2, 3]}
+```
+
+`PUT` com este corpo responde `200`:
+
+```json
+{"sessaoId": 39, "assentoIds": [2, 3], "segundos": 600}
+```
+
+- `segundos` é o que resta do prazo, contado pelo relógio do banco.
+- Cada pessoa tem uma reserva temporária só. Um novo `PUT` substitui a anterior. Na mesma sessão o prazo continua o mesmo; em outra, começa um prazo novo.
+- É tudo ou nada: se um lugar não puder ser guardado, a resposta é `409` ou `404`, e o que estava guardado continua.
+- Só se guarda em sessão publicada, não cancelada e que não começou. O preço não é guardado.
+- `GET` responde `200` no mesmo formato, ou `204` se não há nada guardado. `DELETE` responde sempre `204`.
+
+Os motivos estão na [decisão 14](decisoes/014-reserva-temporaria.md).
+
 ## `POST /reservas`
+
+Não é preciso guardar antes. A compra guarda os lugares pedidos e os vende na mesma operação: com o prazo vencido e o lugar ainda livre, ela passa; se outra pessoa o guardou, a resposta é `409`. Depois de uma compra feita, nada fica guardado para a pessoa.
+
 
 ```bash
 curl -i -b cookies http://localhost:8080/reservas \
@@ -211,7 +239,7 @@ Os erros da API seguem o formato *problem details* (`application/problem+json`):
 | `401` | Falta entrar, ou o acesso venceu | `Entre na sua conta para continuar` |
 | `401` | No login: senha errada ou conta inexistente | `E-mail ou senha não conferem` |
 | `403` | Falta o código anti-CSRF, ou a rota é só de administrador | `Pedido não permitido` |
-| `404` | Na compra: sessão inexistente, cancelada, já iniciada ou de evento não publicado, ou lugar de outra sala | `Sessão encerrada ou assento não encontrado` |
+| `404` | Na compra e na guarda: sessão inexistente, cancelada, já iniciada ou de evento não publicado, ou lugar de outra sala | `Sessão encerrada ou assento não encontrado` |
 | `404` | No mapa: sessão inexistente, cancelada ou de evento não publicado | `Sessão não encontrada` |
 | `404` | Código de ingresso desconhecido, de outra pessoa ou de antes das contas | `Ingresso não encontrado` |
 | `406` | O cliente não aceita JSON (`Accept`) | `Acceptable representations: [application/json].` |
@@ -225,7 +253,7 @@ Os erros da API seguem o formato *problem details* (`application/problem+json`):
 | `409` | Cancelar uma sessão vendida | `Esta sessão já tem ingresso vendido e não pode ser cancelada` |
 | `412` | O preço não é mais o que a pessoa viu | `O preço desta sessão mudou. Confira o valor novo antes de comprar` |
 | `412` | Outro administrador mudou antes | `Outra pessoa mudou isto antes de você. Nada foi gravado` |
-| `409` | Pelo menos um dos lugares já foi vendido, ou o código é da compra de outra pessoa | `Assento já reservado para esta sessão` |
+| `409` | Pelo menos um dos lugares já foi vendido ou está guardado por outra pessoa, ou o código é da compra de outra pessoa | `Assento já reservado para esta sessão` |
 | `413` | Corpo acima de 16 KB | `Pedido grande demais` |
 | `415` | O corpo não é JSON | `Content-Type '...' is not supported.` |
 | `503` | O banco não respondeu ou houve disputa de travas | `A bilheteria não conseguiu responder agora. Tente de novo` |

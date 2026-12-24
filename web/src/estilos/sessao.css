@@ -223,6 +223,32 @@ button.lugar-livre:hover {
   width: 100%;
 }
 
+/* Quanto tempo os lugares ainda ficam guardados. */
+.relogio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  padding-block: 8px;
+  border-block: 3px solid var(--tinta);
+  font-weight: 700;
+}
+
+.relogio strong {
+  color: var(--vermelho);
+  font-size: 2.5rem;
+  font-weight: 900;
+  font-stretch: var(--estreita);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.canhoto-trocar {
+  display: block;
+  margin: 6px auto 0;
+}
+
 .canhoto-nota {
   margin-top: 12px;
   color: var(--cinza-texto);

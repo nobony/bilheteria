@@ -1,6 +1,6 @@
 # Bilheteria
 
-Site e API de venda de ingressos para cinema e teatro. A pessoa escolhe a sessão, marca até seis lugares no mapa da sala, entra na conta e recebe um ingresso com código. Cada um só vê os próprios ingressos.
+Site e API de venda de ingressos para cinema e teatro. A pessoa escolhe a sessão, marca até seis lugares no mapa da sala, entra na conta, guarda os lugares por 10 minutos, confirma e recebe um ingresso com código. Cada um só vê os próprios ingressos.
 
 Projeto de estudo, em desenvolvimento. A programação é fictícia e não há cobrança.
 
@@ -213,6 +213,7 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 
 - **Sem limite de tentativas.** Um programa pode tentar senhas à vontade, criar contas em massa e sobrecarregar a API: cada login gasta cerca de 55 ms de processador, de propósito. É a etapa 6.
 - **Um cliente pode esgotar a sala.** O limite de seis lugares vale por compra, e nada impede várias compras seguidas.
+- **Dá para segurar lugares sem comprar.** Basta guardar de novo quando o prazo acaba, soltar e guardar outra vez, passar por outra sessão (os três recomeçam os 10 minutos; "Trocar lugares" é soltar e guardar de novo) ou usar várias contas. Com duas abas em sessões diferentes, guardar em uma solta o que a outra tinha. O limite de pedidos vem na etapa 6.
 - **O e-mail não é confirmado.** Dá para criar conta com o endereço de outra pessoa, e o cadastro revela se um e-mail já tem conta.
 - **Não dá para trocar nem recuperar a senha, nem apagar a conta pelo site.** Quem apagar uma conta direto no banco precisa apagar também os acessos dela em `spring_session`; senão, a pessoa continua conectada e recebe erro `500` ao comprar. Senhas comuns também não são recusadas; só o tamanho é conferido.
 - **Uma máquina só, sem HTTPS, e aberta apenas em `127.0.0.1`.** Com HTTPS, a API precisa de `COOKIE_SEGURO=true`, que o playbook ainda não define.
@@ -222,7 +223,9 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 
 - **Uma versão nova que não sobe derruba o site.** Se a migração falha, a API anterior continua; se a falha é ao iniciar a API nova, não. O playbook troca o container da API sem guardar o anterior. O site fica fora do ar até o erro ser corrigido e o playbook rodar de novo.
 - **Não volta sozinho depois de reiniciar a máquina.** É preciso rodar o playbook de novo.
-- **Sem reserva temporária.** Marcar um lugar no mapa não o segura; ele só é seu depois de confirmar.
+- **Marcar no mapa não segura o lugar.** Ele fica guardado depois de "Guardar lugares", por 10 minutos, e só é seu depois de confirmar.
+- **Os lugares guardados contam como ocupados no catálogo também para quem os guardou.** Quem guardou os últimos vê "Esgotado" na página do evento, mas a sessão continua abrindo.
+- **Durante a atualização, a API anterior ignora o que está guardado.** O banco continua impedindo a venda dupla.
 - **Sem pagamento e sem cancelamento.** Confirmar já grava a reserva, com o preço daquele momento. Uma sessão com ingresso vendido também não pode ser cancelada; dá para tirar o evento de cartaz.
 - **O cadastro é simples.** De uma sessão só muda o preço, e de uma sala não muda nada: para corrigir, cancela-se ou arquiva-se e cria-se outra. Não dá para repetir uma sessão em vários dias de uma vez, apagar um rascunho nem enviar a imagem de um cartaz. Se o acesso vence no meio de um formulário da cabine, o que não foi salvo se perde.
 - **Uma API invadida consegue estragar a programação,** mas não os ingressos já vendidos. A lista exata está na [decisão 8](docs/decisoes/008-papel-da-api-e-migracao-separada.md#o-que-uma-api-invadida-ainda-consegue).

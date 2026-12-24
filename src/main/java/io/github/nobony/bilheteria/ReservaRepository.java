@@ -33,17 +33,24 @@ class ReservaRepository {
         this.jdbc = jdbc;
     }
 
-    List<AssentoDaSessao> listarAssentos(long sessaoId) {
+    /**
+     * Ocupado é o lugar vendido ou guardado por outra pessoa. usuarioId é nulo para quem não entrou.
+     * A resposta não diz quem guardou.
+     */
+    List<AssentoDaSessao> listarAssentos(long sessaoId, Long usuarioId) {
         return jdbc.sql("""
-                select a.id, a.nome, r.id is not null as ocupado
+                select a.id, a.nome, r.id is not null or t.assento_id is not null as ocupado
                 from sessao s
                 join evento e on e.id = s.evento_id
                 join assento a on a.sala_id = s.sala_id
                 left join reserva r on r.sessao_id = s.id and r.assento_id = a.id
+                left join reserva_temporaria t on t.sessao_id = s.id and t.assento_id = a.id
+                     and t.expira_em > now() and t.usuario_id is distinct from :usuarioId::bigint
                 where s.id = :sessaoId and e.publicado and not s.cancelada
                 order by a.id
                 """)
                 .param("sessaoId", sessaoId)
+                .param("usuarioId", usuarioId)
                 .query(AssentoDaSessao.class)
                 .list();
     }

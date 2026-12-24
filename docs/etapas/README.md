@@ -8,7 +8,7 @@ Cada etapa concluída tem um registro: o problema, o que mudou, o que as revisõ
 | 1 | [Papel do banco com privilégios mínimos para a API](01-papel-do-banco.md) | concluída |
 | 2 | [Login com papéis de cliente e administrador](02-login.md) | concluída |
 | 3 | [Cadastro de eventos, salas, sessões e assentos](03-administracao.md) | concluída |
-| 4 | Reserva temporária do assento, com expiração | a fazer |
+| 4 | [Reserva temporária do assento, com expiração](04-reserva-temporaria.md) | concluída |
 | 5 | Pagamento simulado, cancelamento e histórico | a fazer |
 | 6 | Documentação OpenAPI e limite de pedidos por cliente | a fazer |
 | 7 | Redis, só onde houver ganho medido | a fazer |

@@ -14,6 +14,7 @@ Um significado para cada termo. Se o código usar outro nome, o código está er
 | **Sessão** | Um evento, em uma sala, em um horário, com um preço |
 | **Sessão cancelada** | Não vai mais acontecer. Libera a sala. Só se cancela uma sessão sem venda |
 | **Reserva** | Um assento ocupado em uma sessão. É uma linha da tabela `reserva` |
+| **Reserva temporária** | Lugares guardados por 10 minutos para quem está decidindo. "Guardados" na tela, tabela `reserva_temporaria`. Não é venda |
 | **Compra** | As reservas feitas juntas, com o mesmo código: de 1 a 6 lugares |
 | **Código** | O UUID que identifica a compra. Abre o ingresso só para a conta que comprou |
 | **Ingresso** | A compra mostrada na tela, com lugares, horário e total |

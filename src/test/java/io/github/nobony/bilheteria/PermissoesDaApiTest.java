@@ -61,6 +61,9 @@ class PermissoesDaApiTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "delete from reserva where false",
+            "update reserva_temporaria set sessao_id = 1 where false",
+            "update reserva_temporaria set assento_id = 1 where false",
+            "truncate reserva_temporaria",
             "insert into reserva (id, sessao_id, assento_id, nome_cliente) overriding system value values (1, 0, 0, 'x')",
             "update reserva set nome_cliente = 'Outra pessoa' where false",
             "insert into usuario (email, nome, senha_hash, papel) values ('x@x', 'x', 'x', 'administrador')",
@@ -158,6 +161,10 @@ class PermissoesDaApiTest {
                         "registro_admin: INSERT",
                         "reserva: SELECT",
                         "reserva: INSERT",
+                        "reserva_temporaria: SELECT",
+                        "reserva_temporaria: INSERT",
+                        "reserva_temporaria: UPDATE",
+                        "reserva_temporaria: DELETE",
                         "usuario: SELECT",
                         "usuario: INSERT",
                         "spring_session: SELECT",
@@ -192,6 +199,8 @@ class PermissoesDaApiTest {
                                 + "sinopse, tipo, versao",
                         "registro_admin insert: acao, usuario_id",
                         "reserva insert: assento_id, codigo, nome_cliente, preco_centavos, sessao_id, usuario_id",
+                        "reserva_temporaria insert: assento_id, expira_em, sessao_id, usuario_id",
+                        "reserva_temporaria update: expira_em, usuario_id",
                         "sala insert: nome, tipo",
                         "sala update: arquivada",
                         "sessao insert: evento_id, horario, preco_centavos, sala_id",
@@ -258,6 +267,20 @@ class PermissoesDaApiTest {
 
         assertThat(reservas.buscarPorCodigo(codigo, ana)).extracting(ReservaRepository.LinhaDoIngresso::evento)
                 .containsExactly("Show");
+    }
+
+    @Test
+    void naoGuardaLugarPorMaisDeUmaHora() {
+        long sala = dados.novaSala();
+        long lugar = dados.novosAssentos(sala, 1).getFirst();
+        long sessao = dados.novaSessao(sala, "1 day");
+        long ana = dados.novoUsuario().id();
+
+        for (String prazo : List.of("'infinity'", "now() + interval '61 minutes'")) {
+            recusadoPor("reserva_temporaria_prazo_maximo",
+                    "insert into reserva_temporaria (sessao_id, assento_id, usuario_id, expira_em) values (?, ?, ?, "
+                            + prazo + ")", sessao, lugar, ana);
+        }
     }
 
     private void recusadoPor(String restricao, String comando, Object... valores) {

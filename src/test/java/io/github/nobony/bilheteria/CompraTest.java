@@ -131,7 +131,7 @@ class CompraTest {
 
         assertThatThrownBy(() -> comprar(sessao, Set.of(a1))).isInstanceOf(ResponseStatusException.class);
 
-        assertThat(reservas.listarAssentos(sessao)).isEmpty();
+        assertThat(reservas.listarAssentos(sessao, null)).isEmpty();
     }
 
     private UUID comprar(long sessaoId, Set<Long> assentos) {
@@ -141,7 +141,7 @@ class CompraTest {
     }
 
     private long ocupados() {
-        return reservas.listarAssentos(sessao).stream()
+        return reservas.listarAssentos(sessao, null).stream()
                 .filter(ReservaRepository.AssentoDaSessao::ocupado).count();
     }
 }
