@@ -10,3 +10,26 @@
           - java-25-openjdk-headless
           - ansible-collection-containers-podman
         state: present
+
+- name: Subir o banco da bilheteria
+  hosts: bilheteria
+  tasks:
+    - name: Criar o volume dos dados
+      containers.podman.podman_volume:
+        name: bilheteria-dados
+        state: present
+
+    - name: Rodar o PostgreSQL
+      containers.podman.podman_container:
+        name: bilheteria-db
+        image: docker.io/library/postgres:18
+        state: started
+        secrets:
+          - bilheteria_db_senha
+        env:
+          POSTGRES_USER: bilheteria
+          POSTGRES_PASSWORD_FILE: /run/secrets/bilheteria_db_senha
+        volumes:
+          - bilheteria-dados:/var/lib/postgresql
+        ports:
+          - "127.0.0.1:5432:5432"
