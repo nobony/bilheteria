@@ -6,10 +6,13 @@ Um significado para cada termo. Se o código usar outro nome, o código está er
 
 | Termo | Significado aqui |
 |---|---|
-| **Evento** | O filme ou a peça. Só aparece no site quando está publicado |
+| **Evento** | O filme ou a peça. Só aparece no site quando está publicado e tem sessão marcada |
+| **Em cartaz** | O mesmo que publicado. "Publicado" no código, "em cartaz" na tela. Tirar de cartaz para a venda e não mexe em quem já comprou |
 | **Sala** | O lugar físico, do tipo cinema ou teatro |
+| **Sala arquivada** | Não recebe sessões novas. As marcadas continuam |
 | **Assento** ou **lugar** | Uma cadeira de uma sala, como A10. "Assento" no código, "lugar" na tela |
 | **Sessão** | Um evento, em uma sala, em um horário, com um preço |
+| **Sessão cancelada** | Não vai mais acontecer. Libera a sala. Só se cancela uma sessão sem venda |
 | **Reserva** | Um assento ocupado em uma sessão. É uma linha da tabela `reserva` |
 | **Compra** | As reservas feitas juntas, com o mesmo código: de 1 a 6 lugares |
 | **Código** | O UUID que identifica a compra. Abre o ingresso só para a conta que comprou |
@@ -24,7 +27,8 @@ Um significado para cada termo. Se o código usar outro nome, o código está er
 |---|---|
 | **Conta** | E-mail, nome e senha de uma pessoa. É uma linha da tabela `usuario` |
 | **Cliente** | Quem tem conta. Compra e vê os próprios ingressos |
-| **Administrador** | Conta promovida pelo dono do banco. Entra em `/admin/**` |
+| **Administrador** | Conta promovida pelo dono do banco. Entra na cabine |
+| **Cabine** | As telas do administrador, em `/cabine`. A API delas fica em `/admin` |
 | **Acesso** | O período em que alguém está conectado, do login até sair ou vencer. Fica na tabela `spring_session`, nome que vem do Spring |
 | **Cookie** | Um texto que o servidor manda e o navegador devolve a cada pedido. Aqui leva só o código do acesso |
 | **Hash da senha** | Resultado de uma conta sem volta. Serve para conferir a senha sem guardá-la |
@@ -53,6 +57,9 @@ Um significado para cada termo. Se o código usar outro nome, o código está er
 |---|---|
 | **Condição de corrida** | Dois pedidos agem ao mesmo tempo, e o resultado depende de quem chega antes |
 | **Restrição única** | Regra do banco que recusa um valor ou combinação repetida |
+| **Restrição de exclusão** | Regra do banco que recusa duas linhas que se sobrepõem, como dois períodos na mesma sala |
+| **Gatilho** | Código que o banco executa sozinho quando uma linha muda |
+| **Versão** | Número que cresce a cada mudança de um evento ou sessão. Serve para perceber que outra pessoa mudou antes |
 | **Transação** | Conjunto de comandos que vale por inteiro ou não vale |
 | **Deadlock** | Duas transações esperam uma pela outra. O banco cancela uma delas |
 | **Idempotência** | Repetir a mesma ação dá o mesmo resultado. Vale para o playbook e para a compra com código |

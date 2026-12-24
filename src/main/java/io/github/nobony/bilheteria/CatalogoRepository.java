@@ -9,8 +9,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 class CatalogoRepository {
 
-    record Evento(long id, String nome, String tipo, String cartaz, String sinopse, String credito,
-            int duracaoMin, String classificacao) {}
+    record Evento(long id, String nome, String tipo, String cartaz, String cartazCor, String cartazComposicao,
+            String sinopse, String credito, int duracaoMin, String classificacao) {}
 
     record Sessao(long id, long eventoId, String sala, String salaTipo, OffsetDateTime horario,
             int precoCentavos, long livres) {}
@@ -23,10 +23,11 @@ class CatalogoRepository {
 
     List<Evento> listarEventos() {
         return jdbc.sql("""
-                select e.id, e.nome, e.tipo, e.cartaz, e.sinopse, e.credito, e.duracao_min, e.classificacao
+                select e.id, e.nome, e.tipo, e.cartaz, e.cartaz_cor, e.cartaz_composicao, e.sinopse, e.credito,
+                       e.duracao_min, e.classificacao
                 from evento e
                 where e.publicado
-                  and exists (select 1 from sessao s where s.evento_id = e.id and s.horario > now())
+                  and exists (select 1 from sessao s where s.evento_id = e.id and s.horario > now() and not s.cancelada)
                 order by e.id
                 """)
                 .query(Evento.class)
@@ -41,7 +42,7 @@ class CatalogoRepository {
                 from sessao s
                 join sala sa on sa.id = s.sala_id
                 join evento e on e.id = s.evento_id
-                where e.publicado and s.horario > now()
+                where e.publicado and s.horario > now() and not s.cancelada
                 order by s.horario, s.id
                 """)
                 .query(Sessao.class)

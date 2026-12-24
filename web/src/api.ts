@@ -2,11 +2,17 @@ import { useCallback, useEffect, useState } from 'react'
 
 export type Tipo = 'cinema' | 'teatro'
 
-export interface Evento {
+/** O que o cartaz precisa saber. "cartaz" é o nome de um desenho pronto; sem ele, vale o tipográfico. */
+export interface EstiloDoCartaz {
+  cartaz: string | null
+  cartazCor: 'branco' | 'vermelho' | 'preto'
+  cartazComposicao: 'pilha' | 'disco' | 'queda'
+}
+
+export interface Evento extends EstiloDoCartaz {
   id: number
   nome: string
   tipo: Tipo
-  cartaz: string | null
   sinopse: string
   credito: string
   duracaoMin: number
@@ -29,12 +35,11 @@ export interface Assento {
   ocupado: boolean
 }
 
-export interface Ingresso {
+export interface Ingresso extends EstiloDoCartaz {
   codigo: string
   nomeCliente: string
   evento: string
   tipo: Tipo
-  cartaz: string | null
   classificacao: string
   sala: string
   horario: string
@@ -45,6 +50,8 @@ export interface Ingresso {
 export interface Conta {
   email: string
   nome: string
+  /** Só decide se o link da cabine aparece. Quem protege a administração é a API. */
+  administrador: boolean
 }
 
 /** status 0 quer dizer que não chegou uma resposta que dê para ler: sem rede, demora demais ou conteúdo inválido. */
@@ -64,9 +71,9 @@ const ESPERA_MS = 20_000
 /** O código anti-CSRF. Só uma página deste site consegue ler o cookie e repetir o valor no cabeçalho. */
 const codigoCsrf = () => document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? ''
 
-/** Todo envio (POST) leva o código anti-CSRF. O login vai como formulário; o resto, como JSON. */
-const envio = (corpo: unknown): RequestInit => ({
-  method: 'POST',
+/** Todo envio leva o código anti-CSRF. O login vai como formulário; o resto, como JSON. */
+export const envio = (corpo: unknown, method: 'POST' | 'PUT' = 'POST'): RequestInit => ({
+  method,
   headers: {
     'Content-Type': corpo instanceof URLSearchParams ? 'application/x-www-form-urlencoded' : 'application/json',
     'X-XSRF-TOKEN': codigoCsrf(),
@@ -74,7 +81,7 @@ const envio = (corpo: unknown): RequestInit => ({
   body: corpo instanceof URLSearchParams ? corpo.toString() : JSON.stringify(corpo),
 })
 
-async function chamar<T>(url: string, opcoes?: RequestInit): Promise<T> {
+export async function chamar<T>(url: string, opcoes?: RequestInit): Promise<T> {
   const semResposta = () => {
     throw new ErroApi(0, 'Não foi possível falar com a bilheteria')
   }
@@ -126,9 +133,15 @@ export function novoCodigo() {
   return hex.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5')
 }
 
-/** O código vem de quem compra: repetir o pedido com o mesmo código não compra de novo. */
-export async function reservar(codigo: string, sessaoId: number, assentoIds: number[], nomeCliente: string) {
-  const resposta = await chamar<{ codigo: string } | null>('/reservas', envio({ codigo, sessaoId, assentoIds, nomeCliente }))
+/**
+ * O código vem de quem compra: repetir o pedido com o mesmo código não compra de novo.
+ * O preço é o que a pessoa viu: se ele mudou, a bilheteria recusa em vez de vender por outro valor.
+ */
+export async function reservar(
+  codigo: string, sessaoId: number, assentoIds: number[], nomeCliente: string, precoCentavos: number,
+) {
+  const pedido = envio({ codigo, sessaoId, assentoIds, nomeCliente, precoCentavos })
+  const resposta = await chamar<{ codigo: string } | null>('/reservas', pedido)
   if (resposta?.codigo !== codigo) throw new ErroApi(0, 'A resposta não confirma a compra')
 }
 

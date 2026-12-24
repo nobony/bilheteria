@@ -123,7 +123,8 @@ class ContratoHttpTest {
         for (String rota : List.of("/eventos", "/sessoes", "/sessoes/" + sessao + "/assentos", "/actuator/health")) {
             assertThat(http.get().uri(rota)).as(rota).hasStatus(200);
         }
-        for (String tela : List.of("/evento/1", "/sessao/1", "/ingresso/x", "/ingressos", "/entrar", "/criar-conta")) {
+        for (String tela : List.of("/evento/1", "/sessao/1", "/ingresso/x", "/ingressos", "/entrar", "/criar-conta",
+                "/cabine", "/cabine/salas", "/cabine/evento/1")) {
             assertThat(http.get().uri(tela)).as(tela).hasForwardedUrl("/index.html");
         }
     }
@@ -235,6 +236,29 @@ class ContratoHttpTest {
     void ingressoNaoFicaGuardadoNoNavegador() {
         assertThat(http.get().uri("/reservas").with(user(ana))).hasStatus(200)
                 .headers().hasHeaderSatisfying("Cache-Control", valor -> assertThat(valor.getFirst()).contains("no-store"));
+    }
+
+    /** A tela mostrava um preço, e um administrador o mudou antes do clique. */
+    @Test
+    void compraComPrecoVistoDiferenteERecusada() {
+        dados.alterar("update sessao set preco_centavos = 4000 where id = ?", sessao);
+        String pedido = """
+                {"sessaoId": %d, "assentoIds": [%d], "nomeCliente": "Ana", "precoCentavos": %d}""";
+
+        assertThat(comprar(pedido.formatted(sessao, assentos.getFirst(), 2800))).hasStatus(412);
+        assertThat(gravadas()).isZero();
+        assertThat(comprar(pedido.formatted(sessao, assentos.getFirst(), 4000))).hasStatus(201);
+    }
+
+    @Test
+    void precoDeEventoEmRascunhoNaoVaza() {
+        dados.alterar("update evento set publicado = false where id = (select evento_id from sessao where id = ?)", sessao);
+        dados.alterar("update sessao set preco_centavos = 4000 where id = ?", sessao);
+        String pedido = """
+                {"sessaoId": %d, "assentoIds": [%d], "nomeCliente": "Ana", "precoCentavos": %d}""";
+
+        assertThat(comprar(pedido.formatted(sessao, assentos.getFirst(), 2800))).hasStatus(404);
+        assertThat(comprar(pedido.formatted(sessao, assentos.getFirst(), 4000))).hasStatus(404);
     }
 
     private MockMvcTester.MockMvcRequestBuilder comprar(String corpo) {

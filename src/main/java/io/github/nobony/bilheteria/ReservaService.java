@@ -18,9 +18,13 @@ class ReservaService {
         this.reservas = reservas;
     }
 
-    /** Ou o cliente fica com todos os assentos pedidos, ou com nenhum. Repetir o mesmo código não compra de novo. */
+    /**
+     * Ou o cliente fica com todos os assentos pedidos, ou com nenhum. Repetir o mesmo código não compra de novo.
+     * precoVisto é o preço que a tela mostrava, ou null se quem compra não informou.
+     */
     @Transactional
-    void reservar(UUID codigo, long usuarioId, long sessaoId, Set<Long> assentoIds, String nomeCliente) {
+    void reservar(UUID codigo, long usuarioId, long sessaoId, Set<Long> assentoIds, String nomeCliente,
+            Integer precoVisto) {
         reservas.esperarAVez(codigo);
         if (!reservas.buscarPorCodigo(codigo, usuarioId).isEmpty()) {
             return;
@@ -29,9 +33,13 @@ class ReservaService {
             // A compra é de outra pessoa. O erro é o mesmo de um lugar ocupado, para a resposta não contar isso.
             throw new DuplicateKeyException("Código de outra compra");
         }
-        int gravados = reservas.reservar(codigo, usuarioId, sessaoId, assentoIds, nomeCliente);
+        int gravados = reservas.reservar(codigo, usuarioId, sessaoId, assentoIds, nomeCliente, precoVisto);
         if (gravados != assentoIds.size()) {
-            // A exceção desfaz a transação, inclusive os assentos que chegaram a ser gravados.
+            // As duas exceções desfazem a transação, inclusive os assentos que chegaram a ser gravados.
+            if (precoVisto != null && reservas.precoMudou(sessaoId, precoVisto)) {
+                throw new ResponseStatusException(HttpStatus.PRECONDITION_FAILED,
+                        "O preço desta sessão mudou. Confira o valor novo antes de comprar");
+            }
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Sessão encerrada ou assento não encontrado");
         }
     }

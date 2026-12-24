@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 
-import { comporLinhas, Linha } from './lambe'
+import type { EstiloDoCartaz } from './api'
+import { encaixar, Linha } from './lambe'
 
 /*
  * Cartazes desenhados em SVG, todos com 600 x 800 (proporção 3:4).
@@ -193,40 +194,103 @@ function Equilibrista() {
   )
 }
 
-/** Para eventos sem desenho: só tipografia, como nos cartazes de rua. */
-function SoTexto({ nome }: { nome: string }) {
-  // Título curto é repetido até encher o papel, como se faz na rua; depois as letras esticam a sobra.
-  const vezes = Math.max(1, Math.floor(620 / comporLinhas(nome).total))
-  const { linhas, total } = comporLinhas(Array(vezes).fill(nome).join(' '))
-  const vertical = 620 / total
-  const cores = [TINTA, VERMELHO]
+/** Tintas de cada cor de papel: fundo, forma, letras sobre o fundo e letras sobre o disco. */
+const TINTAS = {
+  branco: { fundo: PAPEL, forma: VERMELHO, letras: [TINTA, VERMELHO], noDisco: [PAPEL, TINTA] },
+  vermelho: { fundo: VERMELHO, forma: PAPEL, letras: [PAPEL, TINTA], noDisco: [VERMELHO, TINTA] },
+  preto: { fundo: TINTA, forma: VERMELHO, letras: [PAPEL, VERMELHO], noDisco: [PAPEL, TINTA] },
+}
+
+interface TipograficoProps {
+  nome: string
+  tintas: (typeof TINTAS)[keyof typeof TINTAS]
+}
+
+/** Pilha: o título enche o papel de ponta a ponta, entre duas tarjas. */
+function Pilha({ nome, tintas }: TipograficoProps) {
   return (
     <>
-      <path fill={PAPEL} d="M0 0h600v800H0z" />
-      <path fill={VERMELHO} d="M0 0h600v34H0zM0 766h600v34H0z" />
-      <g transform={`translate(36 ${(820 - total * vertical) / 2}) scale(0.88 ${vertical})`}>
-        {linhas.map((l, i) => (
-          <Linha key={i} x={0} y={l.y} largura={600} altura={l.altura} cor={cores[i % 2]}>{l.linha}</Linha>
-        ))}
-      </g>
+      <path fill={tintas.forma} d="M0 0h600v34H0zM0 766h600v34H0z" />
+      {encaixar(nome, 536, 676).map((l, i) => (
+        <Linha key={i} x={32} y={l.y + 54} largura={536} altura={l.altura} cor={tintas.letras[i % 2]}>{l.linha}</Linha>
+      ))}
     </>
   )
 }
 
-const desenhos: Record<string, () => ReactElement> = {
-  onibus: Onibus,
-  seca: Seca,
-  mergulho: Mergulho,
-  inacia: Inacia,
-  cadeira: Cadeira,
-  equilibrista: Equilibrista,
+/** Disco: o título dentro de um sol que se põe. Cada linha tem a largura do disco naquela altura. */
+function Disco({ nome, tintas }: TipograficoProps) {
+  const raio = 278
+  return (
+    <>
+      <circle cx="300" cy="318" r={raio} fill={tintas.forma} />
+      {/* O reflexo na água */}
+      <path fill={tintas.forma} d="M22 628h556v52H22zM86 700h428v32H86zM168 752h264v14H168z" />
+      {encaixar(nome, 430, 400).map((l, i) => {
+        const base = 122 + l.y
+        const maisLonge = Math.max(Math.abs(base - 318), Math.abs(base - l.altura - 318))
+        const largura = 2 * Math.sqrt(raio ** 2 - maisLonge ** 2) - 44
+        return (
+          <Linha key={i} x={300 - largura / 2} y={base} largura={largura} altura={l.altura} cor={tintas.noDisco[i % 2]}>
+            {l.linha}
+          </Linha>
+        )
+      })}
+    </>
+  )
 }
 
-export function Cartaz({ chave, nome }: { chave: string | null; nome: string }) {
-  const Desenho = chave ? desenhos[chave] : undefined
+/** Queda: o título desce em faixas, e cada faixa começa mais embaixo que a anterior. */
+function Queda({ nome, tintas }: TipograficoProps) {
+  const comprimento = 600
+  const linhas = encaixar(nome, comprimento, 560)
+  const degrau = linhas.length > 1 ? (740 - comprimento) / (linhas.length - 1) : 76
+  return (
+    <>
+      {linhas.map((l, i) => {
+        const inicio = linhas.length > 1 ? 40 + degrau * i : 100
+        // A primeira linha fica à direita: quem lê com a cabeça inclinada lê na ordem certa.
+        const esquerda = 580 - l.y
+        const cor = tintas.letras[i % 2]
+        return (
+          <g key={i}>
+            <path fill={cor} d={`M${esquerda} 0h${l.altura}v${inicio - 30}H${esquerda}z`} />
+            <g transform={`translate(${esquerda} ${inicio}) rotate(90)`}>
+              <Linha x={0} y={0} largura={comprimento} altura={l.altura} cor={cor}>{l.linha}</Linha>
+            </g>
+          </g>
+        )
+      })}
+    </>
+  )
+}
+
+const composicoes = { pilha: Pilha, disco: Disco, queda: Queda }
+
+// O título faz parte de cada desenho. Se o evento mudar de nome, o desenho deixa de servir.
+const desenhos: Record<string, { titulo: string; Desenho: () => ReactElement }> = {
+  onibus: { titulo: 'Último Ônibus para Sobradinho', Desenho: Onibus },
+  seca: { titulo: 'Cento e Vinte Dias sem Chuva', Desenho: Seca },
+  mergulho: { titulo: 'A Mergulhadora', Desenho: Mergulho },
+  inacia: { titulo: 'Dona Inácia Não Morreu', Desenho: Inacia },
+  cadeira: { titulo: 'A Cadeira do Meio', Desenho: Cadeira },
+  equilibrista: { titulo: 'O Equilibrista Míope', Desenho: Equilibrista },
+}
+
+export const temDesenho = (chave: string | null, nome: string) => !!chave && desenhos[chave]?.titulo === nome
+
+export function Cartaz({ estilo, nome }: { estilo: EstiloDoCartaz; nome: string }) {
+  const tintas = TINTAS[estilo.cartazCor]
+  const Composicao = composicoes[estilo.cartazComposicao]
+  const Desenho = temDesenho(estilo.cartaz, nome) ? desenhos[estilo.cartaz!].Desenho : undefined
   return (
     <svg className="cartaz" viewBox="0 0 600 800" role="img" aria-label={`Cartaz de ${nome}`}>
-      {Desenho ? <Desenho /> : <SoTexto nome={nome} />}
+      {Desenho ? <Desenho /> : (
+        <>
+          <path fill={tintas.fundo} d="M0 0h600v800H0z" />
+          <Composicao nome={nome} tintas={tintas} />
+        </>
+      )}
     </svg>
   )
 }

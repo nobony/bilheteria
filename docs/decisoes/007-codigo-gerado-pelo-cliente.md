@@ -23,6 +23,7 @@ Quando a resposta não chega, a tela consulta `GET /reservas/{codigo}`: se a com
 - Até a etapa 1, o código era a única chave para ver o ingresso. Agora ele só funciona para a conta que comprou.
 - A tela guarda o código na aba (`sessionStorage`) **antes** de enviar, e só o esquece quando a dúvida acaba. Recarregar a página no meio do envio, entrar de novo na conta ou abrir outra sessão não o perde; fechar a aba, sim. Se a compra foi gravada, ela aparece em "Meus ingressos".
 - O que está guardado pertence a uma conta. Se outra pessoa entra na mesma aba, ela recebe só os lugares escolhidos, sem o nome nem o código. Se a pessoa sai em outra aba, o nome digitado continua nesta até alguém entrar: para a tela, isso é igual a um acesso que venceu.
+- Se a sessão sai de cartaz com uma compra em dúvida, a tela ainda procura a compra antes de avisar.
 - Um `4xx` não apaga a dúvida anterior: o primeiro envio ainda pode estar a caminho. As tentativas seguintes usam o mesmo código, e só uma compra é gravada.
 
 ## Alternativas

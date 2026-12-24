@@ -10,6 +10,10 @@ Projeto de estudo, em desenvolvimento. A programação é fictícia e não há c
 |---|---|
 | ![Mapa de lugares em curva, com o palco no alto](docs/imagens/lugares.png) | ![Ingresso com canhoto, lugares e código](docs/imagens/ingresso.png) |
 
+O administrador tem a cabine, onde cria eventos, salas e sessões:
+
+![Cabine: cartaz do evento, ficha para preencher e agenda de sessões](docs/imagens/cabine.png)
+
 ## A regra central
 
 **O mesmo assento nunca é vendido duas vezes na mesma sessão, mesmo com pedidos simultâneos.**
@@ -66,7 +70,7 @@ ansible-playbook -i ansible/inventory.ini ansible/site.yml -K --ask-vault-pass
 
 O Ansible pede a senha do `sudo` (`-K`), usada só para instalar pacotes, e a senha do cofre. Quando ele terminar, abra <http://localhost:8080>.
 
-O mesmo comando serve para atualizar. Se nada mudou, ele não troca nenhum container; só a programação fictícia ganha os dias que faltam. Se o código mudou, ele reconstrói a imagem, migra o banco e troca só o container da API, que fica alguns segundos fora do ar. Se a migração falhar, ele para antes da troca, e a API anterior continua no ar.
+O mesmo comando serve para atualizar, e [não desfaz o que um administrador mudou](docs/decisoes/013-demonstracao-nao-desfaz.md). Se nada mudou, ele não troca nenhum container; só a programação fictícia ganha os dias que faltam. Se o código mudou, ele reconstrói a imagem, migra o banco e troca só o container da API, que fica alguns segundos fora do ar. Se a migração falhar, ele para antes da troca, e a API anterior continua no ar.
 
 Os valores padrão (nomes, portas, imagem e perfil) estão em `ansible/roles/bilheteria/defaults/main.yml`. Para subir sem a programação fictícia, acrescente `-e bilheteria_perfil=`. Isso não apaga a programação que já foi criada.
 
@@ -86,9 +90,19 @@ update usuario set papel = 'administrador' where lower(email) = lower(:'email');
 SQL
 ```
 
-A resposta certa é `UPDATE 1`. `UPDATE 0` quer dizer que não há conta com esse e-mail. Vale na hora, sem sair e entrar. Para desfazer, troque `administrador` por `cliente`. As telas de administração chegam na etapa 3.
+A resposta certa é `UPDATE 1`. `UPDATE 0` quer dizer que não há conta com esse e-mail. Vale na hora, sem sair e entrar. Para desfazer, troque `administrador` por `cliente`. O link **Cabine** aparece no topo do site ao recarregar a página.
 
 O e-mail foi escrito por outra pessoa, e o comando roda com todos os poderes. Por isso ele vai em uma variável (`-v` e `:'email'`), que o `psql` trata como texto, e não colado no meio do SQL. Troque só o que está entre as aspas.
+
+### Ver o que os administradores mudaram
+
+Cada mudança feita na cabine deixa uma linha que a API não consegue alterar nem apagar:
+
+```bash
+podman exec bilheteria-db psql -U bilheteria -c "
+  select quando at time zone 'America/Sao_Paulo' as quando, email, acao
+  from registro_admin join usuario on usuario.id = usuario_id order by quando desc limit 20"
+```
 
 ### Passar uma compra antiga para uma conta
 
@@ -145,7 +159,7 @@ npm ci
 npm run dev
 ```
 
-Abra <http://localhost:5173>. O Vite encaminha para a API as chamadas a `/eventos`, `/sessoes`, `/reservas` e `/conta`.
+Abra <http://localhost:5173>. O Vite encaminha para a API as chamadas a `/eventos`, `/sessoes`, `/reservas`, `/conta` e `/admin`.
 
 Este modo usa o mesmo banco do container: as compras feitas aqui aparecem lá.
 
@@ -209,8 +223,9 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 - **Uma versão nova que não sobe derruba o site.** Se a migração falha, a API anterior continua; se a falha é ao iniciar a API nova, não. O playbook troca o container da API sem guardar o anterior. O site fica fora do ar até o erro ser corrigido e o playbook rodar de novo.
 - **Não volta sozinho depois de reiniciar a máquina.** É preciso rodar o playbook de novo.
 - **Sem reserva temporária.** Marcar um lugar no mapa não o segura; ele só é seu depois de confirmar.
-- **Sem pagamento e sem cancelamento.** Confirmar já grava a reserva, com o preço daquele momento.
-- **A administração ainda é vazia.** O papel existe e `/admin` está fechado, mas não há telas de cadastro.
+- **Sem pagamento e sem cancelamento.** Confirmar já grava a reserva, com o preço daquele momento. Uma sessão com ingresso vendido também não pode ser cancelada; dá para tirar o evento de cartaz.
+- **O cadastro é simples.** De uma sessão só muda o preço, e de uma sala não muda nada: para corrigir, cancela-se ou arquiva-se e cria-se outra. Não dá para repetir uma sessão em vários dias de uma vez, apagar um rascunho nem enviar a imagem de um cartaz. Se o acesso vence no meio de um formulário da cabine, o que não foi salvo se perde.
+- **Uma API invadida consegue estragar a programação,** mas não os ingressos já vendidos. A lista exata está na [decisão 8](docs/decisoes/008-papel-da-api-e-migracao-separada.md#o-que-uma-api-invadida-ainda-consegue).
 - **OpenShift ainda não foi feito.** É o próximo passo da infraestrutura.
 
 ## Licenças de terceiros

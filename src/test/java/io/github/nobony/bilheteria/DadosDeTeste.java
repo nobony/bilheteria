@@ -51,6 +51,12 @@ class DadosDeTeste {
         return new UsuarioLogado(id, email, "Ana", "-");
     }
 
+    UsuarioLogado novoAdministrador() {
+        UsuarioLogado usuario = novoUsuario();
+        alterar("update usuario set papel = 'administrador' where id = ?", usuario.id());
+        return usuario;
+    }
+
     void alterar(String sql, Object... valores) {
         jdbc.sql(sql).params(valores).update();
     }

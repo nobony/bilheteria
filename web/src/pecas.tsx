@@ -12,20 +12,38 @@ export function Rodape() {
   )
 }
 
-interface CampoProps extends ComponentProps<'input'> {
+interface Anotacoes {
   id: string
-  rotulo: string
   ajuda?: string
+  /** O que está errado neste campo. */
+  erro?: string
 }
 
-/** Rótulo e linha de preencher, como em um formulário de papel. */
-export function Campo({ id, rotulo, ajuda, ...resto }: CampoProps) {
+/** Liga o campo à ajuda e ao erro, para o leitor de tela ler os dois junto com ele. */
+export const ligar = ({ id, ajuda, erro }: Anotacoes) => ({
+  id,
+  'aria-invalid': !!erro,
+  'aria-describedby': [ajuda && `${id}-ajuda`, erro && `${id}-erro`].filter(Boolean).join(' ') || undefined,
+})
+
+/** Rótulo em cima, campo no meio, erro e ajuda embaixo. */
+export function Rotulado({ id, rotulo, ajuda, erro, children }: Anotacoes & { rotulo: string; children: ReactNode }) {
   return (
     <div className="campo">
       <label htmlFor={id}>{rotulo}</label>
-      <input id={id} aria-describedby={ajuda && `${id}-ajuda`} {...resto} />
+      {children}
+      {erro && <p className="campo-erro" id={`${id}-erro`}>{erro}</p>}
       {ajuda && <p id={`${id}-ajuda`}>{ajuda}</p>}
     </div>
+  )
+}
+
+/** Uma linha de preencher, como em um formulário de papel. */
+export function Campo({ id, rotulo, ajuda, erro, ...resto }: Anotacoes & { rotulo: string } & ComponentProps<'input'>) {
+  return (
+    <Rotulado {...{ id, rotulo, ajuda, erro }}>
+      <input {...ligar({ id, ajuda, erro })} {...resto} />
+    </Rotulado>
   )
 }
 

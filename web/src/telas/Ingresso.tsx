@@ -38,7 +38,7 @@ export function TelaIngresso() {
   return (
     <div className="balcao">
       <article className="ingresso">
-        <div className="ingresso-arte"><Cartaz chave={ingresso.cartaz} nome={ingresso.evento} /></div>
+        <div className="ingresso-arte"><Cartaz estilo={ingresso} nome={ingresso.evento} /></div>
         <div className="ingresso-corpo">
           <h1>{ingresso.evento}</h1>
           <p className="ingresso-quando">

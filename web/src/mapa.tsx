@@ -9,11 +9,24 @@ function separar(nome: string) {
   return { fileira, numero: Number(numero) }
 }
 
-/** No teatro, as pontas de cada fileira avançam na direção do palco e viram de frente para ele. */
+/**
+ * No teatro, as pontas de cada fileira avançam na direção do palco e viram de frente para ele.
+ * A ponta sobe no máximo 42px, qualquer que seja o tamanho da fileira, para não entrar no palco.
+ */
 function curva(coluna: number, total: number) {
-  const doCentro = coluna - (total - 1) / 2
-  return { transform: `translateY(${-0.75 * doCentro ** 2}px) rotate(${-1.6 * doCentro}deg)` }
+  const ponta = (total - 1) / 2
+  const abertura = Math.min(0.75, 42 / ponta ** 2)
+  const doCentro = coluna - ponta
+  return {
+    transform: `translateY(${-abertura * doCentro ** 2}px) rotate(${(-1.6 / 0.75) * abertura * doCentro}deg)`,
+  }
 }
+
+/** A letra da fileira acompanha a ponta: fica onde estaria o lugar seguinte, até 46px acima. */
+const alturaDaLetra = (total: number) => ({ transform: `translateY(${-Math.min(46, 0.75 * ((total + 1) / 2) ** 2)}px)` })
+
+/** O corredor corta a fileira ao meio. Com número ímpar, sobra um lugar a mais à direita. Sala estreita não tem. */
+const inicioDoCorredor = (total: number) => (total < 6 ? undefined : Math.floor(total / 2))
 
 interface MapaProps {
   assentos: Assento[]
@@ -61,7 +74,7 @@ export function Mapa({ assentos, salaTipo, escolhidos, alternar }: MapaProps) {
         )}
         {fileiras.map(([fileira, lugares], linha) => (
           <div className="fileira" key={fileira}>
-            <span className="fileira-letra" aria-hidden="true">{fileira}</span>
+            <span className="fileira-letra" style={teatro ? alturaDaLetra(lugares.length) : undefined} aria-hidden="true">{fileira}</span>
             {lugares.map((assento, coluna) => {
               const escolhido = escolhidos.includes(assento.id)
               const situacao = assento.ocupado ? 'ocupado' : escolhido ? 'escolhido' : 'livre'
@@ -71,7 +84,7 @@ export function Mapa({ assentos, salaTipo, escolhidos, alternar }: MapaProps) {
                   key={assento.id}
                   id={`lugar-${assento.id}`}
                   type="button"
-                  className={`lugar lugar-${situacao} ${coluna === lugares.length / 2 ? 'depois-do-corredor' : ''}`}
+                  className={`lugar lugar-${situacao} ${coluna === inicioDoCorredor(lugares.length) ? 'depois-do-corredor' : ''}`}
                   style={teatro ? curva(coluna, lugares.length) : undefined}
                   aria-label={`Fileira ${fileira}, lugar ${numero}, ${situacao}`}
                   aria-pressed={escolhido}
@@ -86,7 +99,7 @@ export function Mapa({ assentos, salaTipo, escolhidos, alternar }: MapaProps) {
                 </button>
               )
             })}
-            <span className="fileira-letra" aria-hidden="true">{fileira}</span>
+            <span className="fileira-letra" style={teatro ? alturaDaLetra(lugares.length) : undefined} aria-hidden="true">{fileira}</span>
           </div>
         ))}
       </div>

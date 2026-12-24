@@ -7,7 +7,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 class PaginasController {
 
-    @GetMapping({"/evento/{id}", "/sessao/{id}", "/ingresso/{codigo}", "/ingressos", "/entrar", "/criar-conta"})
+    @GetMapping({"/evento/{id}", "/sessao/{id}", "/ingresso/{codigo}", "/ingressos", "/entrar", "/criar-conta",
+            "/cabine", "/cabine/salas", "/cabine/evento/{id}"})
     String tela() {
         return "forward:/index.html";
     }

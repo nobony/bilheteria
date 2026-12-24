@@ -43,7 +43,7 @@ export function TelaEvento() {
   return (
     <article className="evento">
       <div className="evento-parede">
-        <Cartaz chave={evento.cartaz} nome={evento.nome} />
+        <Cartaz estilo={evento} nome={evento.nome} />
       </div>
       <div className="evento-texto">
         <h1>{evento.nome}</h1>
