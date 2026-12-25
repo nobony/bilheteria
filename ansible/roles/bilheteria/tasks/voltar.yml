@@ -1,0 +1,59 @@
+---
+# Volta manual, para um defeito descoberto depois. Não mexe no banco. Veja ansible/voltar.yml.
+- name: Ver a versão anterior
+  ansible.builtin.command:
+    argv: [podman, image, inspect, --format, "{{ '{{.Id}}' }}", "{{ bilheteria_api_imagem }}:anterior"]
+  register: bilheteria_anterior
+  changed_when: false
+  failed_when: false
+
+- name: Parar se não há versão anterior
+  ansible.builtin.fail:
+    msg: "Não há versão anterior guardada ({{ bilheteria_api_imagem }}:anterior). Nada foi alterado."
+  when: bilheteria_anterior.rc != 0
+
+- name: Ver até onde a versão anterior conhece o banco
+  ansible.builtin.command:
+    argv: [bash, "{{ bilheteria_pasta_programas }}/migracao_da_imagem.sh", "{{ bilheteria_api_imagem }}:anterior"]
+  register: bilheteria_anterior_migracao
+  changed_when: false
+
+- name: Recusar uma versão antiga demais para o banco
+  ansible.builtin.assert:
+    that: bilheteria_anterior_migracao.stdout | int >= bilheteria_migracao_minima | int
+    quiet: true
+    fail_msg: >-
+      A versão anterior conhece o banco só até a V{{ bilheteria_anterior_migracao.stdout }}. Voltar para antes da
+      V{{ bilheteria_migracao_minima }} mostraria dados errados. Nada foi alterado.
+
+- name: Trocar para a versão anterior
+  block:
+    - name: Rodar a versão anterior
+      ansible.builtin.include_tasks: api.yml
+      vars:
+        bilheteria_api_etiqueta: anterior
+  rescue:
+    - name: Voltar para a que estava
+      ansible.builtin.include_tasks: api.yml
+      vars:
+        bilheteria_api_etiqueta: boa
+
+    - name: Parar porque a versão anterior não respondeu
+      ansible.builtin.fail:
+        msg: A versão anterior não respondeu. Deixei no ar a que estava antes.
+
+# A que está no ar passa a ser a boa. Por isso repetir este comando não traz a versão com defeito de volta.
+- name: Marcar a versão anterior como boa
+  ansible.builtin.command:
+    argv:
+      - bash
+      - -euc
+      - |
+        id() { podman image inspect --format '{{ '{{.Id}}' }}' "$1" 2>/dev/null || true; }
+        [ "$(id "$1:anterior")" != "$(id "$1:boa")" ] || exit 0
+        podman tag "$1:anterior" "$1:boa"
+        echo marcada
+      - marcar
+      - "{{ bilheteria_api_imagem }}"
+  register: bilheteria_marcada
+  changed_when: "'marcada' in bilheteria_marcada.stdout"

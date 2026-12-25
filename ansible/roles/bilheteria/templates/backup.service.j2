@@ -1,0 +1,10 @@
+# Gerado pelo playbook. Se falhar, a unidade fica "failed" e o site continua no ar.
+[Unit]
+Description=Backup do banco da bilheteria ({{ bilheteria_pod }})
+After={{ bilheteria_unidade }}.service
+
+[Service]
+Type=oneshot
+# Um serviço "oneshot" não tem prazo se ninguém der um.
+TimeoutStartSec=15min
+ExecStart=/usr/bin/bash "{{ bilheteria_pasta_programas }}/backup.sh" diario

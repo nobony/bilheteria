@@ -1,0 +1,17 @@
+# Gerado pelo playbook. Liga o pod da bilheteria quando o systemd do usuário começa, e o desliga no fim.
+[Unit]
+Description=Bilheteria ({{ bilheteria_pod }})
+Wants=podman-user-wait-network-online.service
+After=podman-user-wait-network-online.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=true
+ExecStart=/usr/bin/podman pod start {{ bilheteria_pod }}
+ExecStop=/usr/bin/podman pod stop {{ bilheteria_pod }}
+# Logo depois de ligar a máquina, algo pode não estar pronto: tenta de novo.
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

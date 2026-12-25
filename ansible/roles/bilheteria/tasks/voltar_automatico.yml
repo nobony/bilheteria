@@ -1,0 +1,70 @@
+---
+# A API nova não respondeu, ou caiu logo depois. Coloca no ar a última que respondeu (:boa) e termina em erro, sempre.
+- name: Guardar o fim do registro da API que falhou
+  ansible.builtin.command:
+    argv: [podman, logs, --tail, "15", "{{ bilheteria_api_container }}"]
+  register: bilheteria_falha_log
+  changed_when: false
+  failed_when: false
+
+- name: Ver qual é a versão boa e qual falhou
+  ansible.builtin.command:
+    argv: [podman, image, inspect, --format, "{{ '{{.Id}}' }}", "{{ bilheteria_api_imagem }}:{{ item }}"]
+  loop: [latest, boa]
+  register: bilheteria_ids_falha
+  changed_when: false
+  failed_when: false
+
+- name: Ver até onde a versão boa conhece o banco
+  ansible.builtin.command:
+    argv: [bash, "{{ bilheteria_pasta_programas }}/migracao_da_imagem.sh", "{{ bilheteria_api_imagem }}:boa"]
+  register: bilheteria_boa_migracao
+  changed_when: false
+  failed_when: false
+  when: bilheteria_ids_falha.results[1].rc == 0
+
+- name: Decidir se dá para voltar
+  ansible.builtin.set_fact:
+    bilheteria_sem_volta: >-
+      {%- if bilheteria_ids_falha.results[1].rc != 0 -%}
+      não há versão anterior que já tenha respondido.
+      {%- elif bilheteria_ids_falha.results[0].stdout == bilheteria_ids_falha.results[1].stdout -%}
+      a imagem que falhou é a mesma que já funcionou. O problema não é o código novo: veja o banco, as senhas e a porta.
+      {%- elif bilheteria_boa_migracao.rc != 0 -%}
+      não consegui ler quais migrações a versão anterior conhece.
+      {%- elif bilheteria_boa_migracao.stdout | int < bilheteria_migracao_minima | int -%}
+      a versão anterior conhece o banco só até a V{{ bilheteria_boa_migracao.stdout }}, e voltar para antes da
+      V{{ bilheteria_migracao_minima }} mostraria dados errados (um ingresso cancelado apareceria como válido).
+      {%- endif -%}
+
+- name: Voltar para a versão que já funcionou
+  when: not bilheteria_sem_volta
+  block:
+    - name: Rodar a versão anterior
+      ansible.builtin.include_tasks: api.yml
+      vars:
+        bilheteria_api_etiqueta: boa
+  rescue:
+    - name: Parar porque nem a versão anterior respondeu
+      ansible.builtin.fail:
+        msg: |-
+          A API NOVA FALHOU E A ANTERIOR TAMBÉM NÃO RESPONDEU: o site está fora do ar.
+          Veja "podman logs {{ bilheteria_api_container }}". Fim do registro da versão nova:
+          {% for linha in bilheteria_falha_log.stdout_lines + bilheteria_falha_log.stderr_lines %}
+          {{ linha }}
+          {% endfor %}
+
+- name: Parar e avisar que a atualização falhou
+  ansible.builtin.fail:
+    msg: |-
+      {% if not bilheteria_sem_volta %}
+      A ATUALIZAÇÃO FALHOU. O site está no ar com a VERSÃO ANTERIOR, porque a nova não respondeu ou não se manteve de pé.
+      O banco já foi migrado e continua assim. Corrija o código e rode o playbook de novo.
+      {% else %}
+      A ATUALIZAÇÃO FALHOU E NÃO VOLTEI à versão anterior: {{ bilheteria_sem_volta }}
+      O site pode estar fora do ar.
+      {% endif %}
+      Fim do registro da versão que falhou:
+      {% for linha in bilheteria_falha_log.stdout_lines + bilheteria_falha_log.stderr_lines %}
+      {{ linha }}
+      {% endfor %}

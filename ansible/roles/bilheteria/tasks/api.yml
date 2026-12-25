@@ -1,0 +1,35 @@
+---
+# Roda a API com a imagem "bilheteria_api_etiqueta" e espera ela responder.
+# Usado na atualização (latest), na volta automática (boa) e na volta manual (anterior).
+
+# O número do segredo muda quando a senha muda. Ele vai como etiqueta no container, para o Ansible perceber
+# que a API em execução ainda tem a senha antiga, mesmo se uma execução anterior parou no meio.
+- name: Ver o número do segredo da API
+  ansible.builtin.command:
+    argv: [podman, secret, inspect, --format, "{{ '{{.ID}}' }}", "{{ bilheteria_api_segredo }}"]
+  register: bilheteria_api_segredo_id
+  changed_when: false
+
+- name: Rodar a API
+  containers.podman.podman_container:
+    name: "{{ bilheteria_api_container }}"
+    pod: "{{ bilheteria_pod }}"
+    image: "{{ bilheteria_api_imagem }}:{{ bilheteria_api_etiqueta }}"
+    # Compara a imagem pelo conteúdo, e não só pelo nome: código novo troca o container.
+    image_strict: true
+    state: started
+    restart_policy: on-failure
+    label:
+      segredo: "{{ bilheteria_api_segredo_id.stdout }}"
+    secrets:
+      - "{{ bilheteria_api_segredo }},type=env,target=DB_API_SENHA"
+
+- name: Esperar a API responder
+  ansible.builtin.uri:
+    url: "http://localhost:{{ bilheteria_api_porta }}{{ item }}"
+    timeout: 5
+  loop: "{{ bilheteria_api_conferir }}"
+  register: bilheteria_saude
+  until: bilheteria_saude.status == 200
+  retries: "{{ bilheteria_api_tentativas }}"
+  delay: 2

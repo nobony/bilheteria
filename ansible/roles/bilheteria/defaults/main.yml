@@ -23,3 +23,29 @@ bilheteria_perfil: demo
 
 # Pasta onde está o Containerfile.
 bilheteria_projeto: "{{ playbook_dir }}/.."
+
+# Volta à versão anterior. Só vale voltar para uma imagem que conheça o banco pelo menos até esta migração.
+# A V7 criou o cancelamento: uma API mais antiga mostraria um ingresso cancelado como válido.
+# Só mude este número quando uma migração nova quebrar de propósito a versão anterior.
+bilheteria_migracao_minima: 7
+# A maior migração para a qual alguém já decidiu o número acima. A CI falha se ela ficar para trás.
+bilheteria_migracao_conferida: 7
+# A API só é considerada no ar se todos estes caminhos responderem 200. O segundo lê o banco.
+bilheteria_api_conferir:
+  - /actuator/health
+  - /sessoes
+# Quanto esperar por ela: este número de tentativas, uma a cada 2 segundos.
+bilheteria_api_tentativas: 45
+# Uma imagem nova só vira :boa se continuar de pé depois desta espera, em segundos.
+bilheteria_api_espera_estavel: 30
+
+# Os nomes das unidades do systemd do usuário saem deste: NOME.service, NOME-backup.service e NOME-backup.timer.
+bilheteria_unidade: "{{ bilheteria_pod }}"
+bilheteria_pasta_unidades: "{{ lookup('ansible.builtin.env', 'HOME') }}/.config/systemd/user"
+# Onde ficam os programas de backup e restauração. A pasta do repositório pode mudar de lugar; esta não.
+bilheteria_pasta_programas: "{{ lookup('ansible.builtin.env', 'HOME') }}/.local/share/{{ bilheteria_pod }}"
+# Os backups têm e-mails e senhas embaralhadas: só o dono lê. Fica fora do repositório e do volume do banco.
+bilheteria_pasta_backup: "{{ lookup('ansible.builtin.env', 'HOME') }}/backups/{{ bilheteria_pod }}"
+# Quantos backups guardar de cada tipo (diário, antes de migração, antes de restauração).
+bilheteria_backups_guardados: 7
+bilheteria_backup_horario: daily

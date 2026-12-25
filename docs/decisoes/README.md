@@ -22,3 +22,6 @@ Cada arquivo registra uma escolha, o motivo e o que ela custa.
 18. [Documentação OpenAPI](018-openapi.md)
 19. [Sem Redis](019-redis.md)
 20. [Testes das telas sobre a imagem real](020-testes-das-telas.md)
+21. [Voltar à versão anterior da API](021-voltar-a-versao-anterior.md)
+22. [Uma unidade do systemd que liga o pod](022-inicio-automatico.md)
+23. [Backup e restauração do banco](023-backup-e-restauracao.md)

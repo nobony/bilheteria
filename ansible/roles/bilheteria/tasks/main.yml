@@ -119,12 +119,70 @@
     bilheteria_papel: bilheteria
     bilheteria_papel_senha: "{{ vault_db_senha }}"
 
+- name: Instalar os programas de backup e restauração
+  ansible.builtin.include_tasks: programas.yml
+
+# Na primeira vez com este playbook ainda não há etiqueta :boa. Se a API que está no ar responde, a imagem
+# dela é marcada antes da construção, para haver para onde voltar.
+- name: Ver se já há uma versão marcada como boa
+  ansible.builtin.command:
+    argv: [podman, image, exists, "{{ bilheteria_api_imagem }}:boa"]
+  register: bilheteria_tem_boa
+  changed_when: false
+  failed_when: bilheteria_tem_boa.rc not in [0, 1]
+
+- name: Marcar como boa a versão que já estava no ar
+  when: bilheteria_tem_boa.rc == 1
+  block:
+    - name: Ver qual imagem está no ar
+      ansible.builtin.command:
+        argv:
+          - podman
+          - container
+          - inspect
+          - --format
+          - "{{ '{{.State.Running}} {{.Image}}' }}"
+          - "{{ bilheteria_api_container }}"
+      register: bilheteria_no_ar
+      changed_when: false
+      failed_when: false
+
+    - name: Perguntar se ela responde
+      ansible.builtin.uri:
+        url: "http://localhost:{{ bilheteria_api_porta }}{{ item }}"
+        timeout: 5
+      loop: "{{ bilheteria_api_conferir }}"
+      register: bilheteria_no_ar_saude
+      failed_when: false
+      when: bilheteria_no_ar.stdout.startswith('true ')
+
+    - name: Guardar a imagem dela
+      ansible.builtin.command:
+        argv: [podman, tag, "{{ bilheteria_no_ar.stdout.split(' ')[1] }}", "{{ bilheteria_api_imagem }}:boa"]
+      changed_when: true
+      when:
+        - bilheteria_no_ar.stdout.startswith('true ')
+        - bilheteria_no_ar_saude.results | map(attribute='status') | unique | list == [200]
+
 - name: Construir a imagem da API
   containers.podman.podman_image:
     name: "{{ bilheteria_api_imagem }}"
     path: "{{ bilheteria_projeto }}"
     state: build
     force: true
+
+# Se falta aplicar alguma migração, o banco é guardado antes. Sem a cópia, o playbook para aqui.
+- name: Fazer backup antes de migrar
+  ansible.builtin.command:
+    argv:
+      - bash
+      - "{{ bilheteria_pasta_programas }}/backup.sh"
+      - antes-da-migracao
+      - >-
+        {{ query('ansible.builtin.fileglob', bilheteria_projeto ~ '/src/main/resources/db/migration/V*.sql')
+        | map('basename') | map('regex_search', '[0-9]+') | map('int') | max }}
+  register: bilheteria_backup_antes
+  changed_when: "'backup feito' in bilheteria_backup_antes.stdout"
 
 # A mesma imagem da API, com o perfil "migracao": aplica as migrações como dono, cria a programação fictícia e termina.
 - name: Migrar o banco
@@ -176,32 +234,22 @@
     bilheteria_papel: bilheteria_api
     bilheteria_papel_senha: "{{ vault_api_senha }}"
 
-# O número do segredo muda quando a senha muda. Ele vai como etiqueta no container, para o Ansible perceber
-# que a API em execução ainda tem a senha antiga, mesmo se uma execução anterior parou no meio.
-- name: Ver o número do segredo da API
-  ansible.builtin.command:
-    argv: [podman, secret, inspect, --format, "{{ '{{.ID}}' }}", "{{ bilheteria_api_segredo }}"]
-  register: bilheteria_api_segredo_id
-  changed_when: false
+# Se a API nova não responder, ou cair logo depois, a anterior volta ao ar e o playbook termina em erro (voltar_automatico.yml).
+- name: Trocar a API
+  block:
+    - name: Rodar a versão nova
+      ansible.builtin.include_tasks: api.yml
+      vars:
+        bilheteria_api_etiqueta: latest
 
-- name: Rodar a API
-  containers.podman.podman_container:
-    name: "{{ bilheteria_api_container }}"
-    pod: "{{ bilheteria_pod }}"
-    image: "{{ bilheteria_api_imagem }}:latest"
-    # Compara a imagem pelo conteúdo, e não só pelo nome: código novo troca o container.
-    image_strict: true
-    state: started
-    restart_policy: on-failure
-    label:
-      segredo: "{{ bilheteria_api_segredo_id.stdout }}"
-    secrets:
-      - "{{ bilheteria_api_segredo }},type=env,target=DB_API_SENHA"
+    - name: Conferir que a versão nova não cai logo depois
+      ansible.builtin.include_tasks: estavel.yml
+  rescue:
+    - name: Voltar à versão anterior
+      ansible.builtin.include_tasks: voltar_automatico.yml
 
-- name: Esperar a API responder
-  ansible.builtin.uri:
-    url: "http://localhost:{{ bilheteria_api_porta }}/actuator/health"
-  register: bilheteria_saude
-  until: bilheteria_saude.status == 200
-  retries: 30
-  delay: 2
+- name: Guardar qual versão respondeu
+  ansible.builtin.include_tasks: marcar.yml
+
+- name: Ligar sozinho e fazer backup todo dia
+  ansible.builtin.include_tasks: unidades.yml

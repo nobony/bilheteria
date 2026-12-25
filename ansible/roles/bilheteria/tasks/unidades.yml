@@ -1,0 +1,23 @@
+---
+# Unidades do systemd do usuário: ligar o site depois de reiniciar e fazer o backup diário.
+- name: Escrever as unidades
+  ansible.builtin.template:
+    src: "{{ item.modelo }}"
+    dest: "{{ bilheteria_pasta_unidades }}/{{ item.nome }}"
+    mode: "0644"
+  loop:
+    - {modelo: ligar.service.j2, nome: "{{ bilheteria_unidade }}.service"}
+    - {modelo: backup.service.j2, nome: "{{ bilheteria_unidade }}-backup.service"}
+    - {modelo: backup.timer.j2, nome: "{{ bilheteria_unidade }}-backup.timer"}
+  register: bilheteria_unidades_escritas
+
+- name: Ativar o início automático e o backup diário
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    scope: user
+    enabled: true
+    state: started
+    daemon_reload: "{{ bilheteria_unidades_escritas is changed }}"
+  loop:
+    - "{{ bilheteria_unidade }}.service"
+    - "{{ bilheteria_unidade }}-backup.timer"

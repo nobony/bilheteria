@@ -1,0 +1,24 @@
+---
+# Programas de backup e restauração, em uma pasta só desta instalação.
+- name: Criar as pastas dos programas, dos backups e das unidades
+  ansible.builtin.file:
+    path: "{{ item.pasta }}"
+    state: directory
+    mode: "{{ item.modo }}"
+  loop:
+    - {pasta: "{{ bilheteria_pasta_programas }}", modo: "0700"}
+    - {pasta: "{{ bilheteria_pasta_backup }}", modo: "0700"}
+    - {pasta: "{{ bilheteria_pasta_unidades }}", modo: "0755"}
+
+- name: Copiar os programas
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ bilheteria_pasta_programas }}/{{ item }}"
+    mode: "0700"
+  loop: [backup.sh, restaurar.sh, migracao_da_imagem.sh]
+
+- name: Escrever sobre qual instalação os programas agem
+  ansible.builtin.template:
+    src: instalacao.conf.j2
+    dest: "{{ bilheteria_pasta_programas }}/instalacao.conf"
+    mode: "0600"

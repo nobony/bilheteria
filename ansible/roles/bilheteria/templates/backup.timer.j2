@@ -1,0 +1,11 @@
+# Gerado pelo playbook.
+[Unit]
+Description=Backup diário do banco da bilheteria ({{ bilheteria_pod }})
+
+[Timer]
+OnCalendar={{ bilheteria_backup_horario }}
+# Se a máquina estava desligada na hora, roda quando ela voltar.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

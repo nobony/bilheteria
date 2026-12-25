@@ -5,3 +5,10 @@
       - podman
       - ansible-collection-containers-podman
     state: present
+
+# Sem "linger", o systemd do usuário só roda enquanto ele está conectado, e nada liga sozinho.
+# Esta role usa sudo: o usuário é o de quem chamou o playbook, e não o root.
+- name: Deixar o systemd do usuário rodar desde o início da máquina
+  ansible.builtin.command:
+    argv: [loginctl, enable-linger, "{{ servidor_usuario }}"]
+    creates: "/var/lib/systemd/linger/{{ servidor_usuario }}"
