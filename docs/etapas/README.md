@@ -14,5 +14,5 @@ Cada etapa concluída tem um registro: o problema, o que mudou, o que as revisõ
 | 7 | [Redis, só onde houver ganho medido](07-redis.md) | concluída |
 | 8 | [Testes automáticos das telas](08-testes-das-telas.md) | concluída |
 | 9 | [Teste de carga com 500 usuários em k6](09-carga.md) | concluída |
-| 10 | Volta à versão anterior, início automático e backup | a fazer |
+| 10 | [Volta à versão anterior, início automático e backup](10-implantacao.md) | concluída |
 | 11 | OpenShift | a fazer |

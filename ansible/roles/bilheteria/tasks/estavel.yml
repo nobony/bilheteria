@@ -1,0 +1,43 @@
+---
+# Responder uma vez não basta: uma versão pode responder e cair logo depois. Antes de virar :boa, a imagem nova
+# precisa continuar de pé. Se não continuar, a falha leva à volta automática, como se não tivesse respondido.
+- name: Ver se a imagem que respondeu já é a boa
+  ansible.builtin.command:
+    argv: [podman, image, inspect, --format, "{{ '{{.Id}}' }}", "{{ bilheteria_api_imagem }}:{{ item }}"]
+  loop: [latest, boa]
+  register: bilheteria_ids_estavel
+  changed_when: false
+  failed_when: false
+
+- name: Conferir que a versão nova continua de pé
+  when: bilheteria_ids_estavel.results[1].rc != 0 or
+    bilheteria_ids_estavel.results[0].stdout != bilheteria_ids_estavel.results[1].stdout
+  block:
+    - name: Anotar quando o container ligou
+      ansible.builtin.command:
+        argv: &ligou
+          - podman
+          - container
+          - inspect
+          - --format
+          - "{{ '{{.State.Running}} {{.RestartCount}} {{.State.StartedAt}}' }}"
+          - "{{ bilheteria_api_container }}"
+      register: bilheteria_ligou_antes
+      changed_when: false
+
+    - name: Esperar para ver se ela se mantém
+      ansible.builtin.pause:
+        seconds: "{{ bilheteria_api_espera_estavel }}"
+
+    - name: Perguntar de novo se a API responde
+      ansible.builtin.uri:
+        url: "http://localhost:{{ bilheteria_api_porta }}{{ item }}"
+        timeout: 5
+      loop: "{{ bilheteria_api_conferir }}"
+
+    - name: Ver se o container reiniciou durante a espera
+      ansible.builtin.command:
+        argv: *ligou
+      register: bilheteria_ligou_depois
+      changed_when: false
+      failed_when: bilheteria_ligou_depois.stdout != bilheteria_ligou_antes.stdout

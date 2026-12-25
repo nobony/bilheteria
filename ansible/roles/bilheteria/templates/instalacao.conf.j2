@@ -1,0 +1,6 @@
+# Gerado pelo playbook. Os programas desta pasta só agem sobre a instalação escrita aqui.
+INSTALACAO={{ bilheteria_pod | quote }}
+DB_CONTAINER={{ bilheteria_db_container | quote }}
+API_CONTAINER={{ bilheteria_api_container | quote }}
+PASTA_BACKUP={{ bilheteria_pasta_backup | quote }}
+MANTER={{ bilheteria_backups_guardados | string | quote }}

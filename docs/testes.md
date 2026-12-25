@@ -33,7 +33,7 @@ Papéis são do servidor PostgreSQL inteiro, então o banco `bilheteria_teste` u
 
 Na CI, o papel nasce com poderes de sobra, e os testes conferem que a migração os retira.
 
-`scripts/testar-imagem.sh` cobre o que o `./mvnw test` não alcança, com a imagem pronta e um banco vazio: a API se recusa a subir antes da migração, o perfil `migracao` termina com código 0, a API sobe e lista as sessões, a página inicial e os arquivos dela abrem sem login, quem entrou continua conectado depois de o container da API ser trocado, e um evento tirado de cartaz continua fora depois de outra migração. Ele cria e apaga os próprios containers e roda na CI depois da construção da imagem.
+`scripts/testar-imagem.sh` cobre o que o `./mvnw test` não alcança, com a imagem pronta e um banco vazio: a API se recusa a subir antes da migração, o perfil `migracao` termina com código 0, a API sobe e lista as sessões, a página inicial e os arquivos dela abrem sem login, quem entrou continua conectado depois de o container da API ser trocado, um evento tirado de cartaz continua fora depois de outra migração, e os programas de backup do playbook funcionam: os acessos não vão na cópia; sem a confirmação nada é trocado; duas restaurações seguidas trazem o banco de volta, com as mesmas permissões e um backup antes de cada uma; um backup cortado não ganha o nome final; e só os mais velhos saem. A volta de versão, as unidades do systemd e o início automático **não têm teste automático**: foram [provados à mão](etapas/10-implantacao.md#provas). Ele cria e apaga os próprios containers e roda na CI depois da construção da imagem.
 
 A CI também verifica os tipos e constrói as telas e confere o Ansible.
 

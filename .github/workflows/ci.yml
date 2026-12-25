@@ -105,10 +105,10 @@ jobs:
 
       # "-i localhost," não carrega o grupo bilheteria, então a senha do cofre não é necessária.
       - name: Conferir a sintaxe
-        run: ansible-playbook -i localhost, ansible/site.yml --syntax-check
+        run: ansible-playbook -i localhost, ansible/site.yml ansible/voltar.yml --syntax-check
 
       - name: Conferir as boas práticas
-        run: ansible-lint --profile production ansible/site.yml ansible/roles
+        run: ansible-lint --profile production ansible/site.yml ansible/voltar.yml ansible/roles
 
   imagem:
     runs-on: ubuntu-latest
@@ -122,7 +122,7 @@ jobs:
       - name: Construir a imagem
         run: podman build -t bilheteria-api .
 
-      - name: Migrar um banco vazio e subir a API com esta imagem
+      - name: Migrar um banco vazio, subir a API com esta imagem e restaurar um backup
         run: bash scripts/testar-imagem.sh localhost/bilheteria-api
 
       # Um navegador de verdade usa o site desta mesma imagem.

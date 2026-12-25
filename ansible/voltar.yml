@@ -1,0 +1,12 @@
+---
+# Põe no ar a versão anterior da API. Não pede senha: ansible-playbook ansible/voltar.yml
+# O banco não volta. O código da pasta continua o novo: rodar o site.yml põe a versão nova outra vez.
+- name: Voltar à versão anterior da API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Voltar
+      ansible.builtin.include_role:
+        name: bilheteria
+        tasks_from: voltar

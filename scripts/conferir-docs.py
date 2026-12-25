@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Confere a documentação: links internos, títulos apontados, decisões fora do índice e etapas sem registro."""
+"""Confere a documentação: links internos, títulos apontados, decisões fora do índice e etapas sem registro.
+
+Também confere se alguém já decidiu, para a migração mais nova, até onde dá para voltar a API (decisão 21).
+"""
 
 import os
 import re
@@ -63,9 +66,23 @@ def conferir_etapas():
             yield f"docs/etapas/README.md: etapa concluída sem registro: {linha}"
 
 
+def conferir_migracao():
+    """Cada migração nova pede uma decisão: a API anterior continua funcionando com o banco depois dela?"""
+    pasta = RAIZ / "src/main/resources/db/migration"
+    maior = max(int(re.match(r"V(\d+)__", arquivo.name)[1]) for arquivo in pasta.glob("V*.sql"))
+    padroes = ler(RAIZ / "ansible/roles/bilheteria/defaults/main.yml")
+    conferida = re.search(r"^bilheteria_migracao_conferida: (\d+)$", padroes, flags=re.M)
+    if not conferida or int(conferida[1]) != maior:
+        yield (
+            f"A maior migração é a V{maior}, e bilheteria_migracao_conferida (defaults da role) não diz {maior}. "
+            "Decida: a API anterior continua funcionando com o banco depois dela? "
+            f"Se não, suba bilheteria_migracao_minima para {maior}. Depois ponha {maior} em bilheteria_migracao_conferida."
+        )
+
+
 arquivos = sorted([*RAIZ.glob("*.md"), *DOCS.rglob("*.md")])
 erros = [erro for arquivo in arquivos for erro in conferir_links(arquivo)]
-erros += [*conferir_indice(DOCS / "decisoes"), *conferir_indice(DOCS / "etapas"), *conferir_etapas()]
+erros += [*conferir_indice(DOCS / "decisoes"), *conferir_indice(DOCS / "etapas"), *conferir_etapas(), *conferir_migracao()]
 
 print("\n".join(erros) or f"{len(arquivos)} arquivos conferidos, nenhum problema.")
 sys.exit(1 if erros else 0)

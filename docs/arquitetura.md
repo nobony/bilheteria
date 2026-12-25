@@ -95,7 +95,7 @@ Isso acontece em um passo separado, antes de a API nova subir. O playbook roda a
 
 A API sobe com o Flyway desligado. Ao iniciar, `ConferenciaDoBanco` tenta ler as tabelas que usa, inclusive o que veio na `V7`. Se não consegue, a API para e escreve o motivo no log. Isso pega um banco vazio ou parado em uma versão anterior à `V7`. Uma migração futura que a API exija precisa atualizar essa consulta.
 
-Como a API anterior continua atendendo durante a migração, cada migração precisa ser compatível com ela. Acrescentar é seguro; apagar ou renomear uma coluna em uso pede dois passos, em versões diferentes.
+Como a API anterior continua atendendo durante a migração, e pode [voltar ao ar](decisoes/021-voltar-a-versao-anterior.md) depois dela, cada migração precisa ser compatível com ela. Acrescentar é seguro; apagar ou renomear uma coluna em uso pede dois passos, em versões diferentes.
 
 ## Quem está conectado
 
@@ -226,8 +226,8 @@ As dependências são copiadas antes do código. Se só o código mudou, o Podma
 
 | Role | Usa `sudo` | O que faz |
 |---|---|---|
-| `servidor` | sim | Instala o Podman e a coleção do Ansible para ele |
-| `bilheteria` | não | Cria volume, segredos, pod e banco, constrói a imagem, migra o banco, sobe a API e espera ela responder |
+| `servidor` | sim | Instala o Podman e a coleção do Ansible para ele, e liga o *linger* do usuário |
+| `bilheteria` | não | Cria volume, segredos, pod e banco, constrói a imagem, faz backup, migra o banco, troca a API (ou volta à anterior) e ativa o início automático e o backup diário |
 
 A ordem da role `bilheteria`:
 
@@ -235,9 +235,13 @@ A ordem da role `bilheteria`:
 2. Cria volume, segredos, pod e banco, e espera o banco aceitar conexões.
 3. Garante que o banco exige senha em `localhost`, também em volumes antigos.
 4. Confere a senha do dono e a altera se for diferente da do cofre.
-5. Constrói a imagem e migra o banco. Se falhar aqui, a API anterior continua no ar, e o playbook mostra o código de saída e as últimas 20 linhas da migração.
-6. Apaga configurações gravadas no papel da API, se houver, e dá a ele login e senha.
-7. Troca a API, se preciso, e espera ela responder.
+5. Instala os programas de backup e, na primeira vez, marca como `:boa` a imagem que já estava no ar e respondendo.
+6. Constrói a imagem. Se falta aplicar uma migração, faz um backup; sem ele, para.
+7. Migra o banco. Se falhar, a API anterior continua no ar, e o playbook mostra o código de saída e as últimas 20 linhas.
+8. Apaga configurações gravadas no papel da API, se houver, e dá a ele login e senha.
+9. Troca a API, se preciso, e espera `/actuator/health` e `/sessoes` responderem; com imagem nova, espera mais 30 segundos e confere que ela não caiu. Se falhar, [volta à anterior](decisoes/021-voltar-a-versao-anterior.md) e termina em erro.
+10. Marca a imagem que respondeu como `:boa`, e a de antes como `:anterior`.
+11. Ativa a [unidade que liga o pod](decisoes/022-inicio-automatico.md) e o temporizador do [backup](decisoes/023-backup-e-restauracao.md).
 
 A imagem é reconstruída a cada execução, mas o cache produz a mesma imagem quando nada mudou. A API só é recriada quando o container em execução difere do que deveria ser: outra imagem (`image_strict`) ou outra senha (a etiqueta `segredo`, com o número do segredo do Podman). Como a comparação é com o container, e não com o que mudou nesta execução, uma execução interrompida se resolve rodando o playbook de novo.
 

@@ -70,9 +70,9 @@ O comando pede para você criar a senha do cofre. Guarde-a: ela será pedida sem
 ansible-playbook -i ansible/inventory.ini ansible/site.yml -K --ask-vault-pass
 ```
 
-O Ansible pede a senha do `sudo` (`-K`), usada só para instalar pacotes, e a senha do cofre. Quando ele terminar, abra <http://localhost:8080>.
+O Ansible pede a senha do `sudo` (`-K`), usada só para instalar pacotes e ligar o *linger* do seu usuário, e a senha do cofre. Quando ele terminar, abra <http://localhost:8080>.
 
-O mesmo comando serve para atualizar, e [não desfaz o que um administrador mudou](docs/decisoes/013-demonstracao-nao-desfaz.md). Se nada mudou, ele não troca nenhum container; só a programação fictícia ganha os dias que faltam. Se o código mudou, ele reconstrói a imagem, migra o banco e troca só o container da API, que fica alguns segundos fora do ar. Se a migração falhar, ele para antes da troca, e a API anterior continua no ar.
+O mesmo comando serve para atualizar, e [não desfaz o que um administrador mudou](docs/decisoes/013-demonstracao-nao-desfaz.md). Se nada mudou, ele não troca nenhum container; só a programação fictícia ganha os dias que faltam. Se o código mudou, ele reconstrói a imagem, migra o banco e troca só o container da API, que fica alguns segundos fora do ar. Se falta aplicar uma migração, ele antes faz um backup. Se a migração falhar, ele para antes da troca, e a API anterior continua no ar. Se a API nova não responder, ou cair nos 30 segundos seguintes, ele [põe a anterior de volta](#voltar-à-versão-anterior) e termina em erro.
 
 Os valores padrão (nomes, portas, imagem e perfil) estão em `ansible/roles/bilheteria/defaults/main.yml`. Para subir sem a programação fictícia, acrescente `-e bilheteria_perfil=`. Isso não apaga a programação que já foi criada.
 
@@ -81,6 +81,56 @@ A programação fictícia cobre 30 dias e é renovada a cada execução do playb
 **Trocar uma senha do banco:** mude o valor com `ansible-vault edit ansible/group_vars/bilheteria/vault.yml` e rode o playbook. Ele altera a senha dentro do banco e, se for a da API, recria o container dela. Use aspas, uma linha só e nada de `${`; fora disso, o playbook recusa a senha antes de começar.
 
 Não troque a senha do dono na mesma execução que atualiza de uma versão sem `vault_api_senha`. A API antiga entra no banco como dono: se a migração falhar depois da troca, ela continua no ar, mas sem acesso ao banco. Atualize primeiro e troque a senha depois.
+
+### Ligar sozinho depois de reiniciar
+
+O playbook deixa o site ligando sozinho quando o Linux liga, sem ninguém entrar na conta. Para ver ou desligar isso:
+
+```bash
+systemctl --user status bilheteria.service
+systemctl --user disable bilheteria.service
+```
+
+**No Windows com WSL** há um passo que o playbook não faz: o Windows não liga o WSL sozinho, e o WSL se desliga quando nada no Windows o usa, [mesmo com serviços do systemd rodando](https://learn.microsoft.com/en-us/windows/wsl/systemd). Basta abrir um terminal do Fedora, e o site volta. Para ligar ao entrar no Windows, um comando como este, no PowerShell como administrador, cria uma tarefa que mantém o WSL aberto (**não foi testado neste projeto**; troque o nome da distribuição pelo seu):
+
+```powershell
+schtasks /create /tn Bilheteria /sc onlogon /tr "wsl.exe -d FedoraLinux-45 --exec sleep infinity"
+```
+
+### Voltar à versão anterior
+
+Se a versão nova não responde, ou cai logo depois, o playbook volta sozinho. Se o defeito só apareceu depois, na pasta do projeto:
+
+```bash
+ansible-playbook ansible/voltar.yml
+```
+
+Volta a API com as telas; o banco continua como está. O código da pasta continua o novo, então **rodar o `site.yml` põe a versão nova outra vez**: volte o código antes (`git revert`). A volta é [recusada](docs/decisoes/021-voltar-a-versao-anterior.md) quando a versão anterior mostraria dados errados com o banco atual. Voltar a versão também **pode reabrir uma falha** que a nova tinha corrigido.
+
+### Backup e restauração
+
+O banco é copiado todo dia, e antes de cada migração, para `~/backups/bilheteria/`. São guardadas 7 cópias de cada tipo. Elas têm os e-mails, as senhas embaralhadas e os códigos das compras, e não têm os acessos (quem estava conectado): só o seu usuário lê.
+
+```bash
+systemctl --user start bilheteria-backup.service    # fazer um backup agora
+systemctl --user status bilheteria-backup.service   # o último deu certo?
+journalctl --user -u bilheteria-backup.service      # o que ele disse
+ls -l ~/backups/bilheteria/
+```
+
+Para restaurar, escolha o arquivo:
+
+```bash
+bash ~/.local/share/bilheteria/restaurar.sh ~/backups/bilheteria/ARQUIVO.dump
+```
+
+> **Restaurar um arquivo é executar o que há dentro dele, com poder total sobre o banco, antes mesmo da confirmação.** Só restaure um arquivo seu, guardado em um lugar que só você altera.
+
+O programa lê o arquivo em um banco separado, mostra quantos lugares vendidos há no banco atual e no arquivo, e só troca se você escrever o nome da instalação (`bilheteria`). Aí ele para a API, faz um backup do banco atual, troca os bancos e liga a API, o que pode levar uns 2 minutos. O banco antigo continua no servidor, sem acesso para a API: para voltar a ele, restaure o arquivo `antes-de-restaurar`.
+
+Quem estava conectado precisa entrar de novo. A restauração devolve o passado inteiro: **senhas antigas voltam a valer, contas apagadas reaparecem e quem deixou de ser administrador volta a ser.** Confira isso depois. Se o programa for interrompido à força (terminal fechado, máquina desligada), rode o playbook: ele liga a API de novo.
+
+Em uma máquina nova, rode o playbook primeiro (ele cria o banco e os papéis) e restaure depois. O backup fica na mesma máquina e sem cifra: **copie-o para outro lugar** se os dados importarem.
 
 ### Virar administrador
 
@@ -201,7 +251,7 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 | `web/` | Telas em React |
 | `e2e/` | Testes das telas com Playwright. Ficam fora da imagem |
 | `Containerfile` | Receita da imagem: constrói as telas, depois a API |
-| `ansible/` | Instala os pacotes, sobe o banco, migra e sobe a API |
+| `ansible/` | Instala os pacotes, sobe o banco, migra, sobe a API, cuida do backup e da volta de versão |
 | `.github/workflows/ci.yml` | Verificações automáticas |
 | `AGENTS.md` | Regras, comandos e armadilhas para quem vai mexer |
 | `scripts/` | Verificação da imagem, das telas e da documentação |
@@ -229,12 +279,14 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 - **O e-mail não é confirmado.** Dá para criar conta com o endereço de outra pessoa, e o cadastro revela se um e-mail já tem conta.
 - **Não dá para trocar nem recuperar a senha, nem apagar a conta pelo site.** Quem apagar uma conta direto no banco precisa apagar também os acessos dela em `spring_session`; senão, a pessoa continua conectada e recebe erro `500` ao comprar. Senhas comuns também não são recusadas; só o tamanho é conferido.
 - **Uma máquina só, sem HTTPS, e aberta apenas em `127.0.0.1`.** Com HTTPS, a API precisa de `COOKIE_SEGURO=true`, que o playbook ainda não define.
-- **Sem backup do banco.**
+- **Restaurar um backup executa o conteúdo do arquivo** como dono do banco, antes da confirmação. Nada confere de onde ele veio ([decisão 23](docs/decisoes/023-backup-e-restauracao.md)).
+- **O backup fica na mesma máquina, sem cifra,** e perde até um dia de vendas. Nada avisa quando ele falha: é preciso [olhar](#backup-e-restauração). Os bancos deixados por restaurações ocupam disco até alguém apagá-los. Um banco esvaziado por engano continua gerando cópias, que em 7 dias empurram as boas para fora.
 
 **Funcionamento:**
 
-- **Uma versão nova que não sobe derruba o site.** Se a migração falha, a API anterior continua; se a falha é ao iniciar a API nova, não. O playbook troca o container da API sem guardar o anterior. O site fica fora do ar até o erro ser corrigido e o playbook rodar de novo.
-- **Não volta sozinho depois de reiniciar a máquina.** É preciso rodar o playbook de novo.
+- **Uma versão nova que não sobe ainda deixa o site fora do ar por um tempo,** até o playbook desistir dela (cerca de um minuto e meio) e ligar a anterior. E se a anterior for mais antiga que o cancelamento, ele não volta, e o site fica fora do ar.
+- **A volta automática só olha se a API responde.** Um defeito que não impede isso passa, e a volta é [manual](#voltar-à-versão-anterior). Só dá para voltar uma versão. A volta de versão e o início automático não têm teste automático na CI: foram [provados à mão](docs/etapas/10-implantacao.md#provas).
+- **No Windows, o site não liga sozinho** sem uma [tarefa do Windows](#ligar-sozinho-depois-de-reiniciar) que o projeto não cria nem testou.
 - **Marcar no mapa não segura o lugar.** Ele fica guardado depois de "Guardar lugares", por 10 minutos, e só é seu depois de confirmar.
 - **Os lugares guardados contam como ocupados no catálogo também para quem os guardou.** Quem guardou os últimos vê "Esgotado" na página do evento, mas a sessão continua abrindo.
 - **Durante a atualização, a API anterior ignora o que está guardado.** O banco continua impedindo a venda dupla.
@@ -243,7 +295,7 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 - **Com várias contas ainda dá para encher o banco** comprando e cancelando. O limite de pedidos só reduz a velocidade.
 - **"Meus ingressos" não tem paginação:** vem tudo de uma vez.
 - **As telas só são testadas no Chromium,** e sem comparar aparência. O que os testes deixam de fora está em [docs/testes.md](docs/testes.md#as-telas).
-- **Voltar à versão anterior depois de um cancelamento** mostraria o ingresso cancelado como válido e o lugar como ocupado. Durante a atualização, a API anterior também os mostra assim.
+- **Ao atualizar de antes do cancelamento (etapa 5),** a API anterior mostra um ingresso cancelado como válido e o lugar como ocupado enquanto a atualização não termina.
 - **O cadastro é simples.** De uma sessão só muda o preço, e de uma sala não muda nada: para corrigir, cancela-se ou arquiva-se e cria-se outra. Não dá para repetir uma sessão em vários dias de uma vez, apagar um rascunho nem enviar a imagem de um cartaz. Se o acesso vence no meio de um formulário da cabine, o que não foi salvo se perde.
 - **Uma API invadida consegue estragar a programação,** e cancelar ingressos, mas não apagá-los nem mudar o que está escrito neles. Também consegue gravar um pagamento sem venda ou um estorno sem cancelamento; não altera valor, não apaga e não desfaz. A lista exata está na [decisão 8](docs/decisoes/008-papel-da-api-e-migracao-separada.md#o-que-uma-api-invadida-ainda-consegue).
 - **OpenShift ainda não foi feito.** É o próximo passo da infraestrutura.

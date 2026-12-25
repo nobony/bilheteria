@@ -1,0 +1,3 @@
+---
+# Quem chamou o playbook: é o usuário que roda os containers.
+servidor_usuario: "{{ lookup('ansible.builtin.env', 'USER') }}"

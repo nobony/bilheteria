@@ -1,0 +1,19 @@
+---
+# Duas etiquetas guardam o que já funcionou: :boa é a última imagem que respondeu, :anterior é a de antes dela.
+# Só quem respondeu chega aqui: uma versão que não sobe nunca vira "boa", nem depois de duas falhas seguidas.
+- name: Marcar a versão que respondeu
+  ansible.builtin.command:
+    argv:
+      - bash
+      - -euc
+      - |
+        nova=$(podman image inspect --format '{{ '{{.Id}}' }}' "$1:latest")
+        boa=$(podman image inspect --format '{{ '{{.Id}}' }}' "$1:boa" 2>/dev/null || true)
+        [ "$nova" != "$boa" ] || exit 0
+        if [ -n "$boa" ]; then podman tag "$boa" "$1:anterior"; fi
+        podman tag "$nova" "$1:boa"
+        echo marcada
+      - marcar
+      - "{{ bilheteria_api_imagem }}"
+  register: bilheteria_marcada
+  changed_when: "'marcada' in bilheteria_marcada.stdout"
