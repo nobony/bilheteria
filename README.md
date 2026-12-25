@@ -31,6 +31,8 @@ O teste `ReservaConcorrenteTest` dispara 50 pedidos simultâneos para o mesmo as
 
 Se a rede cair no meio da compra, a tela descobre pelo código se ela foi gravada, e repetir o pedido não compra duas vezes. Veja a [decisão 7](docs/decisoes/007-codigo-gerado-pelo-cliente.md).
 
+Em um teste de carga com 500 pessoas ao mesmo tempo, no uso normal e disputando a mesma sala, não houve lugar vendido duas vezes nem erro do site, e o p95 ficou abaixo de 150 ms em todas as rotas (24/12/2026, k6 na mesma máquina, com o limite de pedidos aumentado). [Os números e como repetir](docs/etapas/09-carga.md). Ter 500 pessoas conectadas não é receber 500 pedidos no mesmo instante: no uso normal foram uns 115 por segundo, e quando as 500 pediram juntas os mesmos lugares só uma levou, com a resposta da compra em até 2,6 s (p95).
+
 ## Tecnologias
 
 - **API:** Java 25, Spring Boot 4.2, Spring Security, Spring Session, Flyway, springdoc (OpenAPI)
@@ -204,6 +206,7 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 | `AGENTS.md` | Regras, comandos e armadilhas para quem vai mexer |
 | `scripts/` | Verificação da imagem, das telas e da documentação |
 | `medicoes/` | Medições de desempenho: roteiros, resultados e como repetir |
+| `carga/` | Teste de carga com 500 pessoas, em k6, e a conferência do banco |
 | `docs/` | Arquitetura, API, testes, design system e decisões |
 
 ## Documentação
@@ -220,7 +223,7 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 
 **Antes de publicar na internet, seria preciso resolver:**
 
-- **O [limite de pedidos](docs/decisoes/017-limite-de-pedidos.md) é simples.** Zera quando a API reinicia, e nesta instalação todos os visitantes chegam com o mesmo endereço: um abusador esgota a cota dos outros. O uso normal também pesa: cada mapa de lugares aberto consulta cerca de 6 vezes por minuto, e uns 100 mapas de visitantes já gastariam as 600 leituras por minuto (estimativa, não medida com 100). Quem tem muitos endereços ou contas ganha várias cotas, e atrás de um proxy será preciso configurar de onde vem o endereço.
+- **O [limite de pedidos](docs/decisoes/017-limite-de-pedidos.md) é simples.** Zera quando a API reinicia, e nesta instalação todos os visitantes chegam com o mesmo endereço: um abusador esgota a cota dos outros. O uso normal também pesa: cada mapa de lugares aberto consulta cerca de 6 vezes por minuto, e uns 100 mapas de visitantes já gastariam as 600 leituras por minuto (estimativa, não medida com 100). No [teste de carga](docs/etapas/09-carga.md#os-outros-cenários), com 500 pessoas no mesmo endereço, 400 logins e cerca de metade dos pedidos foram recusados. Quem tem muitos endereços ou contas ganha várias cotas, e atrás de um proxy será preciso configurar de onde vem o endereço.
 - **Um cliente pode esgotar a sala.** O limite de seis lugares vale por compra, e nada impede várias compras seguidas.
 - **Dá para segurar lugares sem comprar.** Basta guardar de novo quando o prazo acaba, soltar e guardar outra vez, passar por outra sessão (os três recomeçam os 10 minutos; "Trocar lugares" é soltar e guardar de novo) ou usar várias contas. Com duas abas em sessões diferentes, guardar em uma solta o que a outra tinha. O limite de pedidos não impede isso: renovar pede poucos pedidos.
 - **O e-mail não é confirmado.** Dá para criar conta com o endereço de outra pessoa, e o cadastro revela se um e-mail já tem conta.

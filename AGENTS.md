@@ -38,6 +38,7 @@ Site e API de venda de ingressos de cinema e teatro. Projeto de estudo, em portu
 | Implantação | `ansible/roles/bilheteria` e `Containerfile` |
 | Motivo de uma escolha | [docs/decisoes](docs/decisoes/README.md) |
 | Medições de desempenho e como repetir | [medicoes](medicoes/redis/README.md) |
+| Teste de carga com 500 pessoas | [carga](carga/README.md) |
 | O que já foi feito e o que falta | [docs/etapas](docs/etapas/README.md) |
 | Significado de um termo | [docs/glossario.md](docs/glossario.md) |
 
@@ -52,6 +53,7 @@ As demais pastas estão no mapa do [README](README.md#mapa-das-pastas).
 | Conferir a sintaxe do Ansible, sem a senha do cofre | `ansible-playbook -i localhost, ansible/site.yml --syntax-check` |
 | Migrar um banco vazio e subir a API com a imagem pronta | `bash scripts/testar-imagem.sh localhost/bilheteria-api` |
 | Testar as telas com um navegador, na imagem pronta | `bash scripts/testar-telas.sh localhost/bilheteria-api` |
+| Teste de carga, uns 30 minutos, com a imagem pronta | `bash carga/rodar.sh localhost/bilheteria-api` |
 | Conferir a documentação | `python3 scripts/conferir-docs.py` |
 
 ## Armadilhas já conhecidas
@@ -78,6 +80,7 @@ As demais pastas estão no mapa do [README](README.md#mapa-das-pastas).
 - **`UsuarioLogado` fica gravado no banco.** Uma mudança incompatível nela desconecta todo mundo na atualização. Classe nova dentro do login, nossa ou do Spring, precisa entrar em `CLASSES_DO_ACESSO`, em `Seguranca`; `LoginTest` falha se faltar.
 - **Texto digitado por um usuário nunca vai colado em um comando do dono do banco.** Use variável do `psql`, como em [Virar administrador](README.md#virar-administrador). O `psql -c` não troca variáveis: o SQL precisa vir pela entrada padrão.
 - **Os testes das telas acham os elementos pelo texto que a pessoa vê.** Mudou um rótulo, um botão ou um aviso, rode `testar-telas.sh`.
+- **`carga/` lê o banco e as telas.** Uma rota nova na jornada da compra, ou uma tabela nova ligada à venda, precisa entrar em `carga/comum.js` e em `carga/conferir.sql`. A pasta usa `medicoes/redis/comum.sh` e `dados.sql`.
 - **A versão do Playwright está em dois lugares.** Para atualizar, mude `e2e/package.json` (e rode `npm install` em `e2e/`) e, em `scripts/testar-telas.sh`, a versão e o digest da imagem. O script falha se as versões diferirem.
 - **"Sessão" é a do filme.** Quem está conectado tem um "acesso": veja o [glossário](docs/glossario.md#das-contas).
 

@@ -18,7 +18,7 @@ São 127 pedidos por segundo. `X=5` é cinco vezes isso. O k6 usa taxa de chegad
 
 ## Como repetir
 
-Em Linux com Podman, `python3` e uns 3 GB livres, na raiz do repositório. Nada usa o pod ou o volume da instalação de verdade; as senhas são sorteadas.
+Em Linux com Podman, `python3` e uns 3 GB livres, na raiz do repositório. Nada usa o pod ou o volume da instalação de verdade; as senhas são sorteadas. Os scripts recusam um `POD` que não comece com `tmpclaude-`, e o `limpar.sh` só apaga o pod que o `preparar.sh` criou.
 
 ```bash
 export POD=tmpclaude-redis

@@ -85,6 +85,10 @@ O que eles **não** cobrem:
 - O `504` e outros erros `5xx` não são provocados um a um: a tela os trata pelo mesmo caminho do `500` e do `502`.
 - Editar evento, mudar preço, cancelar sessão e arquivar sala na cabine; imprimir o ingresso; compras antigas guardadas no navegador.
 
+## Carga
+
+O teste com 500 pessoas, com a conferência do banco depois de cada rodada, não é automático nem roda na CI. Como repetir está em [carga/README.md](../carga/README.md), e os resultados, no [registro da etapa 9](etapas/09-carga.md).
+
 ## O que foi experimento pontual
 
 Feitos uma vez, em 24/12/2026, **antes das correções que eles motivaram** e quando a API ainda usava o dono do banco. Os scripts não foram guardados, então estes números não podem ser reproduzidos com um comando do repositório.

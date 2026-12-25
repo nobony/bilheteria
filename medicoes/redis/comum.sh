@@ -1,5 +1,7 @@
 # Nomes e funções dos outros scripts. Tudo descartável: troque por variáveis de ambiente se quiser.
 POD=${POD:-tmpclaude-redis}
+# Os scripts apagam o pod, o volume e a pasta com este nome. Só um nome descartável passa: nunca o da instalação.
+[[ $POD =~ ^tmpclaude-[A-Za-z0-9_.-]+$ ]] || { echo "recusado: POD=$POD não começa com tmpclaude-" >&2; exit 1; }
 PORTA_API=${PORTA_API:-18540}
 PORTA_DB=${PORTA_DB:-55453}
 IMAGEM=${IMAGEM:-localhost/$POD-atual}
@@ -8,8 +10,8 @@ K6=docker.io/grafana/k6:2.4.0
 VALKEY=docker.io/valkey/valkey:8.0.14-alpine
 AQUI=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # Senhas sorteadas, guardadas fora do repositório até o limpar.sh.
-TRABALHO=${TRABALHO:-$HOME/.cache/$POD}
-mkdir -p "$TRABALHO"
+# Não se troca por variável: esta pasta é apagada no fim.
+TRABALHO=$HOME/.cache/$POD
 
 sql() { podman exec -i "$POD-db" psql -v ON_ERROR_STOP=1 -q -U bilheteria -At "$@"; }
 

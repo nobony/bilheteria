@@ -5,12 +5,16 @@ set -euo pipefail
 . "$(dirname "$0")/comum.sh"
 podman image exists "$IMAGEM" || podman build -q -t "$IMAGEM" "$AQUI/../.."
 podman pod exists "$POD" && { echo "o pod $POD já existe: rode limpar.sh" >&2; exit 1; }
+podman volume exists "$POD-dados" && { echo "o volume $POD-dados já existe: não foi criado agora" >&2; exit 1; }
+mkdir -p "$TRABALHO"
 sortear() { head -c 18 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 printf 'SENHA_DONO=%s\nSENHA_API=%s\nSENHA_CONTAS=%s\n' "$(sortear)" "$(sortear)" "$(sortear)" > "$TRABALHO/senhas"
 chmod 600 "$TRABALHO/senhas"
 . "$TRABALHO/senhas"
 
 podman pod create --name "$POD" -p "127.0.0.1:$PORTA_DB:5432" -p "127.0.0.1:$PORTA_API:8080" >/dev/null
+# A marca de quem criou: o limpar.sh só apaga o que tiver esta.
+podman pod inspect --format '{{.Id}}' "$POD" > "$TRABALHO/dono"
 POSTGRES_PASSWORD=$SENHA_DONO podman run -d --pod "$POD" --name "$POD-db" -v "$POD-dados:/var/lib/postgresql" \
     --env POSTGRES_USER=bilheteria --env POSTGRES_PASSWORD --env POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 \
     "$PG" >/dev/null
