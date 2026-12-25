@@ -1,0 +1,70 @@
+# A API com as telas. IMAGEM_DA_BILHETERIA é trocado pelo publicar.sh.
+# Sem "replicas": nasce com 1, e um "oc scale" feito à mão não é desfeito na publicação seguinte.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bilheteria-api
+  labels: {app.kubernetes.io/name: bilheteria, app.kubernetes.io/component: api}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: bilheteria, app.kubernetes.io/component: api}
+  # A versão nova sobe ao lado da antiga, que só sai quando a nova responde há 30 segundos.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  minReadySeconds: 30
+  progressDeadlineSeconds: 240
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: bilheteria, app.kubernetes.io/component: api}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: api
+          image: IMAGEM_DA_BILHETERIA
+          env:
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://bilheteria-db:5432/bilheteria"}
+            - name: DB_API_SENHA
+              valueFrom: {secretKeyRef: {name: bilheteria-banco-api, key: senha}}
+            - {name: COOKIE_SEGURO, value: "true"}
+            # Quem abre a conexão é o roteador. A API passa a ler o endereço do visitante no X-Forwarded-For,
+            # que o roteador escreve (rota.yaml). Só é lido se a conexão vier de um endereço interno.
+            - {name: SERVER_FORWARD_HEADERS_STRATEGY, value: native}
+          ports:
+            - {containerPort: 8080}
+          # Enquanto a API está subindo, as outras duas perguntas esperam. Até 3 minutos.
+          startupProbe:
+            httpGet: {path: /favicon.svg, port: 8080}
+            periodSeconds: 5
+            failureThreshold: 36
+          # Recebe visitantes? Só se o banco responder.
+          readinessProbe:
+            httpGet: {path: /actuator/health, port: 8080}
+            periodSeconds: 5
+            timeoutSeconds: 5
+          # Precisa reiniciar? Pergunta por um arquivo, sem banco: reiniciar a API não conserta o banco.
+          livenessProbe:
+            httpGet: {path: /favicon.svg, port: 8080}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          # Ao desligar, espera o roteador parar de mandar pedidos; depois o Spring termina os que já chegaram.
+          lifecycle:
+            preStop:
+              sleep: {seconds: 5}
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: temporarios, mountPath: /tmp}
+      volumes:
+        - {name: temporarios, emptyDir: {sizeLimit: 64Mi}}

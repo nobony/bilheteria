@@ -1,0 +1,38 @@
+# Quem pode abrir conexão com quem. As regras só somam: se o projeto tiver outra que libere mais
+# (o Developer Sandbox libera tudo dentro do próprio projeto), vale a mais aberta.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bilheteria-banco
+  labels: {app.kubernetes.io/name: bilheteria}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: bilheteria, app.kubernetes.io/component: banco}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: bilheteria}
+            matchExpressions:
+              - {key: app.kubernetes.io/component, operator: In, values: [api, migracao]}
+      ports:
+        - {protocol: TCP, port: 5432}
+---
+# A API só recebe o roteador do OpenShift. Os dois rótulos são os que os projetos do OpenShift usam para ele.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bilheteria-api
+  labels: {app.kubernetes.io/name: bilheteria}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: bilheteria, app.kubernetes.io/component: api}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {network.openshift.io/policy-group: ingress}
+        - namespaceSelector:
+            matchLabels: {policy-group.network.openshift.io/ingress: ""}
+      ports:
+        - {protocol: TCP, port: 8080}

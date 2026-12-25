@@ -1,0 +1,34 @@
+# O próprio OpenShift constrói a imagem, com o Containerfile do repositório público, e a guarda nele.
+# Fica fora do kustomization.yaml: só existe no OpenShift.
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: bilheteria
+  labels: {app.kubernetes.io/name: bilheteria}
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: bilheteria
+  labels: {app.kubernetes.io/name: bilheteria}
+spec:
+  source:
+    type: Git
+    git:
+      uri: https://github.com/nobony/bilheteria.git
+      ref: main
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: Containerfile
+  output:
+    to: {kind: ImageStreamTag, name: "bilheteria:latest"}
+  # Só quando alguém pede (oc start-build).
+  triggers: []
+  # O padrão de um projeto pode ser pequeno demais para o Maven e o Node.
+  resources:
+    requests: {cpu: 500m, memory: 1Gi}
+    limits: {cpu: "2", memory: 3Gi}
+  completionDeadlineSeconds: 1800
+  successfulBuildsHistoryLimit: 2
+  failedBuildsHistoryLimit: 2

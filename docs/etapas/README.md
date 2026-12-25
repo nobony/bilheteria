@@ -15,4 +15,4 @@ Cada etapa concluída tem um registro: o problema, o que mudou, o que as revisõ
 | 8 | [Testes automáticos das telas](08-testes-das-telas.md) | concluída |
 | 9 | [Teste de carga com 500 usuários em k6](09-carga.md) | concluída |
 | 10 | [Volta à versão anterior, início automático e backup](10-implantacao.md) | concluída |
-| 11 | OpenShift | a fazer |
+| 11 | [OpenShift](11-openshift.md) | concluída |

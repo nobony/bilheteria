@@ -33,6 +33,27 @@ flowchart LR
 - **Volume:** guarda os dados. Apagar o container do banco não apaga as reservas.
 - **Segredos:** o banco lê a senha do dono de um arquivo em `/run/secrets`, e o container de migração a recebe na variável `DB_SENHA`. A API recebe só a senha do próprio papel, em `DB_API_SENHA`. A senha do dono nunca entra no container da API.
 
+## No OpenShift
+
+Os mesmos três programas, em pods separados. O banco é um `StatefulSet` com volume, a API é um `Deployment` e a migração é um `Job`. Na frente fica o roteador do OpenShift, que termina o HTTPS.
+
+```mermaid
+flowchart LR
+    navegador["Navegador"] -- "https" --> rota["Route<br/>(roteador)"]
+    subgraph projeto["projeto no OpenShift"]
+        api["Deployment<br/>bilheteria-api"]
+        migracao["Job<br/>bilheteria-migracao"]
+        db["StatefulSet<br/>bilheteria-db"]
+        volume[("volume de 1 GiB")]
+        api --> db
+        migracao --> db
+        db --> volume
+    end
+    rota -- "http, porta 8080" --> api
+```
+
+`openshift/publicar.sh` faz o papel do playbook, na mesma ordem: senhas, banco, imagem, migração, API. As escolhas estão nas decisões [24](decisoes/024-publicar-no-openshift.md), [25](decisoes/025-banco-e-segredos-no-openshift.md) e [26](decisoes/026-endereco-do-visitante-atras-do-roteador.md).
+
 ## Tabelas
 
 ```mermaid

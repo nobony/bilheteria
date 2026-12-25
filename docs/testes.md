@@ -85,6 +85,12 @@ O que eles **não** cobrem:
 - O `504` e outros erros `5xx` não são provocados um a um: a tela os trata pelo mesmo caminho do `500` e do `502`.
 - Editar evento, mudar preço, cancelar sessão e arquivar sala na cabine; imprimir o ingresso; compras antigas guardadas no navegador.
 
+## OpenShift
+
+A CI só confere o formato dos YAML de `openshift/` (`kubeconform`; `Route`, `BuildConfig` e `ImageStream` ficam de fora) e a sintaxe dos scripts. O comportamento é testado à mão, com `openshift/teste/montar.sh` e `provar.sh`, em um cluster local: o que eles cobrem está no [registro da etapa 11](etapas/11-openshift.md#provas).
+
+`LimiteAtrasDeProxyTest`, que roda com os outros testes da API, confere que atrás de um proxy cada visitante tem a própria cota.
+
 ## Carga
 
 O teste com 500 pessoas, com a conferência do banco depois de cada rodada, não é automático nem roda na CI. Como repetir está em [carga/README.md](../carga/README.md), e os resultados, no [registro da etapa 9](etapas/09-carga.md).

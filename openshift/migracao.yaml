@@ -1,0 +1,39 @@
+# A mesma imagem da API, com o perfil "migracao": aplica as migrações como dono, cria a programação fictícia e termina.
+# Um Job não se altera: o publicar.sh apaga o anterior e cria outro. IMAGEM_DA_BILHETERIA também é trocado por ele.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bilheteria-migracao
+  labels: {app.kubernetes.io/name: bilheteria, app.kubernetes.io/component: migracao}
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: bilheteria, app.kubernetes.io/component: migracao}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: migracao
+          image: IMAGEM_DA_BILHETERIA
+          env:
+            - {name: SPRING_PROFILES_ACTIVE, value: "migracao,demo"}
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://bilheteria-db:5432/bilheteria"}
+            - name: DB_SENHA
+              valueFrom: {secretKeyRef: {name: bilheteria-banco-dono, key: senha}}
+          resources:
+            requests: {cpu: 100m, memory: 384Mi}
+            limits: {cpu: "1", memory: 768Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: temporarios, mountPath: /tmp}
+      volumes:
+        - {name: temporarios, emptyDir: {}}

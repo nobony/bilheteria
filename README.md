@@ -38,7 +38,7 @@ Em um teste de carga com 500 pessoas ao mesmo tempo, no uso normal e disputando 
 - **API:** Java 25, Spring Boot 4.2, Spring Security, Spring Session, Flyway, springdoc (OpenAPI)
 - **Banco:** PostgreSQL 18
 - **Telas:** React, TypeScript e Vite
-- **Infraestrutura:** Podman sem root, imagens UBI 10 e Ansible
+- **Infraestrutura:** Podman sem root, imagens UBI 10 e Ansible; arquivos para OpenShift
 
 ## Como rodar
 
@@ -185,6 +185,62 @@ A senha do cofre é pedida três vezes: uma para abrir e duas para fechar. Use a
 
 O playbook também corrige os volumes antigos, em que o PostgreSQL aceitava conexões por `localhost` sem conferir a senha.
 
+## Publicar no OpenShift
+
+Os arquivos de `openshift/` publicam o site no [Developer Sandbox](https://developers.redhat.com/developer-sandbox) da Red Hat, um OpenShift gratuito por 30 dias. **Nunca foram publicados lá:** foram testados em um cluster local, com o roteador do OpenShift. O que isso prova e o que não prova está no [registro da etapa](docs/etapas/11-openshift.md).
+
+**O que depende de você:** criar a conta (a Red Hat pede um telefone para conferir) e instalar o `oc`, o programa de linha de comando do OpenShift.
+
+1. Crie a conta em <https://developers.redhat.com/developer-sandbox> e abra o console do OpenShift.
+2. Baixe o `oc` pelo console (menu **?**, **Command line tools**) e coloque-o em uma pasta do `PATH`.
+3. No console, clique no seu nome, **Copy login command**, e rode o comando no terminal. Ele tem um token: **não o guarde em arquivo do projeto nem o mostre**.
+4. O OpenShift constrói a imagem a partir do ramo `main` do GitHub. Se você mudou o código, envie-o antes.
+5. Na pasta do projeto, no Linux ou no WSL:
+
+```bash
+bash openshift/publicar.sh
+```
+
+Ele sorteia as senhas do banco, cria o banco, constrói a imagem (vários minutos), migra, sobe a API e escreve o endereço `https://...`. Rodar de novo atualiza. Se a migração falhar, ou a versão nova não ficar pronta, a que está no ar continua. Não rode duas publicações ao mesmo tempo.
+
+**Para virar administrador,** crie a conta pelo site e rode, trocando o e-mail:
+
+```bash
+oc exec -i statefulset/bilheteria-db -- psql -U bilheteria -v email='voce@exemplo.com' <<'SQL'
+update usuario set papel = 'administrador' where lower(email) = lower(:'email');
+SQL
+```
+
+**O Sandbox desliga tudo de tempos em tempos** ([os pods são apagados depois de 12 horas](https://developers.redhat.com/developer-sandbox/FAQ)). Para religar, sem construir de novo:
+
+```bash
+oc scale statefulset/bilheteria-db deployment/bilheteria-api --replicas=1
+```
+
+| Para | Comando |
+|---|---|
+| Ver o que está no ar | `oc get pods,route` |
+| Ler o registro da API | `oc logs deployment/bilheteria-api` |
+| Voltar à versão anterior da API | `oc rollout undo deployment/bilheteria-api` (antes, leia a [decisão 24](docs/decisoes/024-publicar-no-openshift.md)) |
+| Tirar uma cópia do banco | `oc exec statefulset/bilheteria-db -- pg_dump -U bilheteria -Fc --exclude-table-data='spring_session*' bilheteria > bilheteria.dump` |
+| Ter duas cópias da API | `oc scale deployment/bilheteria-api --replicas=2` (o limite de pedidos dobra) |
+
+Para tirar o site do ar, **mantendo os dados**:
+
+```bash
+oc delete -k openshift
+oc delete deployment/bilheteria-api job/bilheteria-migracao
+oc delete -f openshift/imagem.yaml
+```
+
+Os dados e as senhas só saem com o comando abaixo, **que não tem volta**:
+
+```bash
+oc delete pvc/dados-bilheteria-db-0 secret/bilheteria-banco-dono secret/bilheteria-banco-api
+```
+
+A cópia do banco tem os e-mails e as senhas embaralhadas: não a envie ao Git.
+
 ## Como desenvolver
 
 Requisitos: o banco no ar (comando acima), JDK 25 (`sudo dnf install java-25-openjdk-devel`) e Node 24.
@@ -252,6 +308,7 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 | `e2e/` | Testes das telas com Playwright. Ficam fora da imagem |
 | `Containerfile` | Receita da imagem: constrói as telas, depois a API |
 | `ansible/` | Instala os pacotes, sobe o banco, migra, sobe a API, cuida do backup e da volta de versão |
+| `openshift/` | Publica no OpenShift: YAML, `publicar.sh` e, em `teste/`, o cluster local de teste |
 | `.github/workflows/ci.yml` | Verificações automáticas |
 | `AGENTS.md` | Regras, comandos e armadilhas para quem vai mexer |
 | `scripts/` | Verificação da imagem, das telas e da documentação |
@@ -273,12 +330,12 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 
 **Antes de publicar na internet, seria preciso resolver:**
 
-- **O [limite de pedidos](docs/decisoes/017-limite-de-pedidos.md) é simples.** Zera quando a API reinicia, e nesta instalação todos os visitantes chegam com o mesmo endereço: um abusador esgota a cota dos outros. O uso normal também pesa: cada mapa de lugares aberto consulta cerca de 6 vezes por minuto, e uns 100 mapas de visitantes já gastariam as 600 leituras por minuto (estimativa, não medida com 100). No [teste de carga](docs/etapas/09-carga.md#os-outros-cenários), com 500 pessoas no mesmo endereço, 400 logins e cerca de metade dos pedidos foram recusados. Quem tem muitos endereços ou contas ganha várias cotas, e atrás de um proxy será preciso configurar de onde vem o endereço.
+- **O [limite de pedidos](docs/decisoes/017-limite-de-pedidos.md) é simples.** Zera quando a API reinicia, e nesta instalação todos os visitantes chegam com o mesmo endereço: um abusador esgota a cota dos outros. O uso normal também pesa: cada mapa de lugares aberto consulta cerca de 6 vezes por minuto, e uns 100 mapas de visitantes já gastariam as 600 leituras por minuto (estimativa, não medida com 100). No [teste de carga](docs/etapas/09-carga.md#os-outros-cenários), com 500 pessoas no mesmo endereço, 400 logins e cerca de metade dos pedidos foram recusados. Quem tem muitos endereços ou contas ganha várias cotas, e atrás de um proxy é preciso configurar de onde vem o endereço (no OpenShift, [já está](docs/decisoes/026-endereco-do-visitante-atras-do-roteador.md)).
 - **Um cliente pode esgotar a sala.** O limite de seis lugares vale por compra, e nada impede várias compras seguidas.
 - **Dá para segurar lugares sem comprar.** Basta guardar de novo quando o prazo acaba, soltar e guardar outra vez, passar por outra sessão (os três recomeçam os 10 minutos; "Trocar lugares" é soltar e guardar de novo) ou usar várias contas. Com duas abas em sessões diferentes, guardar em uma solta o que a outra tinha. O limite de pedidos não impede isso: renovar pede poucos pedidos.
 - **O e-mail não é confirmado.** Dá para criar conta com o endereço de outra pessoa, e o cadastro revela se um e-mail já tem conta.
 - **Não dá para trocar nem recuperar a senha, nem apagar a conta pelo site.** Quem apagar uma conta direto no banco precisa apagar também os acessos dela em `spring_session`; senão, a pessoa continua conectada e recebe erro `500` ao comprar. Senhas comuns também não são recusadas; só o tamanho é conferido.
-- **Uma máquina só, sem HTTPS, e aberta apenas em `127.0.0.1`.** Com HTTPS, a API precisa de `COOKIE_SEGURO=true`, que o playbook ainda não define.
+- **No Podman: uma máquina só, sem HTTPS, e aberta apenas em `127.0.0.1`.** Com HTTPS, a API precisa de `COOKIE_SEGURO=true`, que o playbook ainda não define. Os arquivos do OpenShift definem.
 - **Restaurar um backup executa o conteúdo do arquivo** como dono do banco, antes da confirmação. Nada confere de onde ele veio ([decisão 23](docs/decisoes/023-backup-e-restauracao.md)).
 - **O backup fica na mesma máquina, sem cifra,** e perde até um dia de vendas. Nada avisa quando ele falha: é preciso [olhar](#backup-e-restauração). Os bancos deixados por restaurações ocupam disco até alguém apagá-los. Um banco esvaziado por engano continua gerando cópias, que em 7 dias empurram as boas para fora.
 
@@ -298,7 +355,9 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 - **Ao atualizar de antes do cancelamento (etapa 5),** a API anterior mostra um ingresso cancelado como válido e o lugar como ocupado enquanto a atualização não termina.
 - **O cadastro é simples.** De uma sessão só muda o preço, e de uma sala não muda nada: para corrigir, cancela-se ou arquiva-se e cria-se outra. Não dá para repetir uma sessão em vários dias de uma vez, apagar um rascunho nem enviar a imagem de um cartaz. Se o acesso vence no meio de um formulário da cabine, o que não foi salvo se perde.
 - **Uma API invadida consegue estragar a programação,** e cancelar ingressos, mas não apagá-los nem mudar o que está escrito neles. Também consegue gravar um pagamento sem venda ou um estorno sem cancelamento; não altera valor, não apaga e não desfaz. A lista exata está na [decisão 8](docs/decisoes/008-papel-da-api-e-migracao-separada.md#o-que-uma-api-invadida-ainda-consegue).
-- **OpenShift ainda não foi feito.** É o próximo passo da infraestrutura.
+- **O OpenShift só foi testado localmente.** Nada foi publicado no Developer Sandbox: a construção da imagem lá, o endereço do visitante atrás do roteador deles e as cotas não foram conferidos.
+- **No OpenShift, conexões lentas vindas de quatro ou mais endereços ainda derrubam o site.** O roteador limita cada endereço a 60 conexões em atendimento ([decisão 26](docs/decisoes/026-endereco-do-visitante-atras-do-roteador.md)). Se o roteador do Sandbox enxergar o endereço de um balanceador, e não o do visitante, as 60 são de todos juntos: um só abusador tira o site do ar, e muito movimento também é recusado. Isso não foi conferido.
+- **No OpenShift** há uma cópia do banco, sem backup automático; o Sandbox desliga o site e expira; e, lá dentro do projeto, as regras de rede não separam um pod do outro ([decisão 26](docs/decisoes/026-endereco-do-visitante-atras-do-roteador.md)).
 
 ## Licenças de terceiros
 

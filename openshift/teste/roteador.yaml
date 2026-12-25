@@ -1,0 +1,49 @@
+# O roteador HAProxy do OpenShift, como em deploy/router.yaml do repositório openshift/router, mas como um pod
+# comum (com hostPort, não hostNetwork), para as regras de rede valerem contra ele como no OpenShift.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingress-router
+  namespace: openshift-ingress
+spec:
+  selector:
+    matchLabels: {k8s-app: ingress-router}
+  strategy: {type: Recreate}
+  template:
+    metadata:
+      labels: {k8s-app: ingress-router}
+    spec:
+      serviceAccountName: ingress-router
+      containers:
+        - name: router
+          image: quay.io/openshift/origin-haproxy-router:5.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: ROUTER_LISTEN_ADDR, value: "0.0.0.0:1936"}
+            - {name: ROUTER_METRICS_TYPE, value: haproxy}
+            - {name: ROUTER_SERVICE_HTTP_PORT, value: "80"}
+            - {name: ROUTER_SERVICE_HTTPS_PORT, value: "443"}
+          ports:
+            - {containerPort: 80, hostPort: 80}
+            - {containerPort: 443, hostPort: 443}
+          readinessProbe:
+            httpGet: {path: /healthz/ready, port: 1936}
+            initialDelaySeconds: 5
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+---
+# Falta no router_rbac.yaml do repositório: o roteador desta versão acha os pods pelos EndpointSlices.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: tmpclaude-e11-router-fatias}
+rules:
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: tmpclaude-e11-router-fatias}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: tmpclaude-e11-router-fatias}
+subjects:
+  - {kind: ServiceAccount, namespace: openshift-ingress, name: ingress-router}
