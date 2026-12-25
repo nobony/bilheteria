@@ -34,7 +34,7 @@ A lista completa está no [registro da base](etapas/00-base.md).
 
 - **O revisor errou a gravidade de um achado.** Classificou como bloqueio o navegador ficar preso no site antigo. Ao testar com a imagem de verdade, viu que o problema dependia da versão do Maven usada para construir, corrigiu o próprio relatório e rebaixou o achado. A correção foi feita mesmo assim, por ser pequena.
 - **Um teste prometia mais do que provava.** O teste de lugares em comum continua passando se a ordem dos lugares for trocada, então ele não protege contra *deadlock*.
-- **Os scripts de carga, fuzzing e caos não foram guardados.** Os números estão registrados, mas não podem ser repetidos com um comando.
+- **Os primeiros scripts de carga, fuzzing e caos não foram guardados.** Aqueles números estão registrados, mas não podem ser repetidos com um comando. A carga e o caos com roteiro guardado só vieram depois, em [`medicoes/`](../medicoes/redis/README.md) e [`carga/`](../carga/README.md).
 
 ## O que este processo não prova
 
