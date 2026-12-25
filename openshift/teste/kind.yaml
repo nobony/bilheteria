@@ -1,0 +1,13 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+# Só em 127.0.0.1: 18580 é o http do roteador, 18581 o https e 18582 a API do cluster.
+networking:
+  apiServerAddress: 127.0.0.1
+  apiServerPort: 18582
+nodes:
+  # O Kubernetes 1.36 é o do OpenShift estável em dezembro de 2026 (5.0).
+  - role: control-plane
+    image: kindest/node:v1.36.4@sha256:099e049362a1526b2db71494e1947aae99bd16290d7c895f2b7ea312e3cbfaed
+    extraPortMappings:
+      - {containerPort: 80, hostPort: 18580, listenAddress: 127.0.0.1}
+      - {containerPort: 443, hostPort: 18581, listenAddress: 127.0.0.1}

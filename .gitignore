@@ -39,3 +39,6 @@ build/
 *.pem
 *.key
 id_*
+
+### Cópias do banco ###
+*.dump

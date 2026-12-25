@@ -72,3 +72,22 @@ Um significado para cada termo. Se o código usar outro nome, o código está er
 | **Limite de pedidos** | Quantos pedidos a API aceita de um endereço ou conta em um intervalo. Passou, responde `429` |
 | **Janela fixa** | O intervalo em que os pedidos são somados. Quando acaba, a soma volta a zero |
 | **OpenAPI** | Formato que descreve uma API para pessoas e ferramentas. O Swagger UI é a página que o mostra |
+
+## Do OpenShift
+
+| Termo | Significado |
+|---|---|
+| **Kubernetes** | Sistema que roda containers em várias máquinas e os mantém como foram descritos |
+| **OpenShift** | O Kubernetes da Red Hat, com mais regras de segurança e com roteador e construção de imagens próprios |
+| **Projeto** | Um espaço separado no OpenShift (no Kubernetes, *namespace*) |
+| **Deployment** | Descreve quantas cópias de um programa rodar e como trocar de versão |
+| **StatefulSet** | Como um Deployment, para quem guarda dados: cada cópia tem nome e volume próprios |
+| **Job** | Um programa que roda uma vez e termina, como a migração |
+| **Service** | Um nome fixo dentro do cluster para alcançar os pods |
+| **Route** | O endereço público de um Service, com HTTPS no roteador |
+| **Secret** | Onde o cluster guarda senhas. O texto é só codificado, não cifrado |
+| **NetworkPolicy** | Regra de quem pode abrir conexão com quais pods |
+| **SCC** | A regra do OpenShift sobre o que um pod pode pedir. A `restricted-v2` nega privilégios e sorteia o usuário |
+| **BuildConfig e ImageStream** | Como o OpenShift constrói uma imagem e a guarda |
+| **Probe** | Pergunta que o cluster faz ao container: já subiu, pode receber pedidos, precisa reiniciar |
+| **kind** | Um Kubernetes pequeno dentro de um container, para testes |

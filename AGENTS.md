@@ -36,6 +36,7 @@ Site e API de venda de ingressos de cinema e teatro. Projeto de estudo, em portu
 | Cores, letras e o que evitar no visual | [docs/design-system.md](docs/design-system.md) |
 | Testes das telas | `e2e/testes` e `scripts/testar-telas.sh` |
 | Implantação | `ansible/roles/bilheteria` e `Containerfile` |
+| OpenShift e o cluster local de teste | `openshift/`, decisões [24](docs/decisoes/024-publicar-no-openshift.md) a [26](docs/decisoes/026-endereco-do-visitante-atras-do-roteador.md) |
 | Volta de versão | `tasks/voltar_automatico.yml` e `ansible/voltar.yml`, [decisão 21](docs/decisoes/021-voltar-a-versao-anterior.md) |
 | Início automático, backup e restauração | `templates/` e `files/` da role, decisões [22](docs/decisoes/022-inicio-automatico.md) e [23](docs/decisoes/023-backup-e-restauracao.md) |
 | Motivo de uma escolha | [docs/decisoes](docs/decisoes/README.md) |
@@ -57,6 +58,8 @@ As demais pastas estão no mapa do [README](README.md#mapa-das-pastas).
 | Testar as telas com um navegador, na imagem pronta | `bash scripts/testar-telas.sh localhost/bilheteria-api` |
 | Teste de carga, uns 30 minutos, com a imagem pronta | `bash carga/rodar.sh localhost/bilheteria-api` |
 | Voltar à versão anterior da API | `ansible-playbook ansible/voltar.yml` |
+| Publicar no OpenShift em que o `oc` está | `bash openshift/publicar.sh` |
+| Testar os arquivos do OpenShift em um cluster local | `bash openshift/teste/montar.sh && bash openshift/teste/provar.sh` |
 | Fazer um backup agora | `systemctl --user start bilheteria-backup.service` |
 | Restaurar um backup | `bash ~/.local/share/bilheteria/restaurar.sh ARQUIVO.dump` |
 | Conferir a documentação | `python3 scripts/conferir-docs.py` |
@@ -65,6 +68,7 @@ As demais pastas estão no mapa do [README](README.md#mapa-das-pastas).
 
 - **Toda migração mantém a versão anterior da API funcionando.** Primeiro se acrescenta; só em uma etapa seguinte se remove ou renomeia. É o que permite voltar atrás. Se não houver jeito, suba `bilheteria_migracao_minima` em `ansible/roles/bilheteria/defaults/main.yml`. Nos dois casos, atualize `bilheteria_migracao_conferida` no mesmo arquivo: a CI cobra.
 - **Banco novo dentro do servidor não vai no backup:** `backup.sh` copia só o `bilheteria`, e `restaurar.sh` repete à mão as permissões do banco dadas na `V3`. Permissão nova sobre o banco precisa ir para os dois lugares.
+- **O OpenShift tem os próprios arquivos.** Variável nova da API ou da migração precisa entrar no playbook e em `openshift/api.yaml` ou `migracao.yaml`. Lá a API é `bilheteria-api` e o banco, `bilheteria-db`, em pods separados.
 - **Migração aplicada não se edita.** As que já rodaram em bancos reais não mudam mais, e o Flyway recusa um arquivo alterado. Mudança no banco é sempre um arquivo novo.
 - **Rede própria do Podman falha no WSL usado aqui.** Por isso existe o pod: [decisão 4](docs/decisoes/004-pod-em-vez-de-rede.md).
 - **`./mvnw` falha dentro da imagem `ubi10/openjdk-25`,** que não consegue descompactar o Maven baixado. O `Containerfile` usa o `mvn` que já vem na imagem.

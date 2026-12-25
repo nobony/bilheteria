@@ -139,6 +139,31 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
 
+  openshift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A soma confere que o programa baixado é o mesmo desta versão.
+      - name: Instalar o kubeconform
+        run: |
+          curl -fsSLo kubeconform.tar.gz https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+          echo "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  kubeconform.tar.gz" | sha256sum -c
+          tar xzf kubeconform.tar.gz kubeconform
+
+      # Só o formato dos campos, sem cluster. Route, ImageStream e BuildConfig são do OpenShift e ficam de fora.
+      - name: Conferir os arquivos do OpenShift
+        run: >-
+          ./kubeconform -strict -summary -kubernetes-version 1.36.4
+          -skip Kustomization,Route,ImageStream,BuildConfig openshift/*.yaml
+
+      - name: Conferir a sintaxe dos scripts
+        run: for script in openshift/*.sh openshift/teste/*.sh; do bash -n "$script" || exit 1; done
+
   documentacao:
     runs-on: ubuntu-latest
     timeout-minutes: 5

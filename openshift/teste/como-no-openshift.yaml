@@ -1,0 +1,47 @@
+# O que o kind não faz e o OpenShift faz sozinho, imitado aqui:
+# 1. o projeto recusa pod que peça privilégio (PodSecurity "restricted", no lugar da SCC restricted-v2);
+# 2. cada pod ganha um usuário que a imagem não conhece (54321), do grupo 0, e um fsGroup.
+#    O kind não passa o volume para o fsGroup (ele fica 0:0, aberto a todos): as permissões reais não são imitadas.
+#    No OpenShift o número é sorteado na casa do bilhão; o kind sem root só tem os primeiros 65536.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tmpclaude-e11
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    imitar-scc: "sim"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: imitar-scc
+spec:
+  matchConstraints:
+    resourceRules:
+      - {apiGroups: [""], apiVersions: [v1], operations: [CREATE], resources: [pods]}
+  failurePolicy: Fail
+  reinvocationPolicy: Never
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{spec: Object.spec{securityContext: Object.spec.securityContext{
+          runAsUser: 54321, runAsGroup: 0, fsGroup: 54321}}}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: imitar-scc
+spec:
+  policyName: imitar-scc
+  matchResources:
+    namespaceSelector:
+      matchLabels: {imitar-scc: "sim"}
+---
+# O roteador do OpenShift fica em um projeto com este rótulo (rede.yaml).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openshift-ingress
+  labels:
+    network.openshift.io/policy-group: ingress

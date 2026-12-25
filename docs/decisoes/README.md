@@ -25,3 +25,6 @@ Cada arquivo registra uma escolha, o motivo e o que ela custa.
 21. [Voltar à versão anterior da API](021-voltar-a-versao-anterior.md)
 22. [Uma unidade do systemd que liga o pod](022-inicio-automatico.md)
 23. [Backup e restauração do banco](023-backup-e-restauracao.md)
+24. [No OpenShift: imagem construída no cluster e publicação em ordem](024-publicar-no-openshift.md)
+25. [No OpenShift: banco em um StatefulSet e senhas sorteadas no projeto](025-banco-e-segredos-no-openshift.md)
+26. [O endereço do visitante atrás do roteador](026-endereco-do-visitante-atras-do-roteador.md)

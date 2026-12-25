@@ -1,0 +1,8 @@
+# O que não muda de uma versão para outra. Aplicar de novo não mexe em senha nem em dados.
+# A migração e a API ficam fora porque precisam entrar em ordem: quem faz isso é o publicar.sh.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - banco.yaml
+  - rede.yaml
+  - rota.yaml
