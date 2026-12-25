@@ -34,6 +34,7 @@ Site e API de venda de ingressos de cinema e teatro. Projeto de estudo, em portu
 | Tela da compra, a mais delicada | `web/src/telas/Sessao.tsx` |
 | Telas do administrador | `web/src/telas/cabine` |
 | Cores, letras e o que evitar no visual | [docs/design-system.md](docs/design-system.md) |
+| Testes das telas | `e2e/testes` e `scripts/testar-telas.sh` |
 | Implantação | `ansible/roles/bilheteria` e `Containerfile` |
 | Motivo de uma escolha | [docs/decisoes](docs/decisoes/README.md) |
 | Medições de desempenho e como repetir | [medicoes](medicoes/redis/README.md) |
@@ -50,6 +51,7 @@ As demais pastas estão no mapa do [README](README.md#mapa-das-pastas).
 | Construir as telas e conferir os tipos | `cd web && npm ci && npm run build` |
 | Conferir a sintaxe do Ansible, sem a senha do cofre | `ansible-playbook -i localhost, ansible/site.yml --syntax-check` |
 | Migrar um banco vazio e subir a API com a imagem pronta | `bash scripts/testar-imagem.sh localhost/bilheteria-api` |
+| Testar as telas com um navegador, na imagem pronta | `bash scripts/testar-telas.sh localhost/bilheteria-api` |
 | Conferir a documentação | `python3 scripts/conferir-docs.py` |
 
 ## Armadilhas já conhecidas
@@ -75,6 +77,8 @@ As demais pastas estão no mapa do [README](README.md#mapa-das-pastas).
 - **O perfil `migracao` não tem servidor web.** Uma peça que depende dele precisa de `@ConditionalOnWebApplication`, ou a migração não inicia. Os testes em Java não pegam isso; o `testar-imagem.sh`, sim.
 - **`UsuarioLogado` fica gravado no banco.** Uma mudança incompatível nela desconecta todo mundo na atualização. Classe nova dentro do login, nossa ou do Spring, precisa entrar em `CLASSES_DO_ACESSO`, em `Seguranca`; `LoginTest` falha se faltar.
 - **Texto digitado por um usuário nunca vai colado em um comando do dono do banco.** Use variável do `psql`, como em [Virar administrador](README.md#virar-administrador). O `psql -c` não troca variáveis: o SQL precisa vir pela entrada padrão.
+- **Os testes das telas acham os elementos pelo texto que a pessoa vê.** Mudou um rótulo, um botão ou um aviso, rode `testar-telas.sh`.
+- **A versão do Playwright está em dois lugares.** Para atualizar, mude `e2e/package.json` (e rode `npm install` em `e2e/`) e, em `scripts/testar-telas.sh`, a versão e o digest da imagem. O script falha se as versões diferirem.
 - **"Sessão" é a do filme.** Quem está conectado tem um "acesso": veja o [glossário](docs/glossario.md#das-contas).
 
 ## Uma mudança está pronta quando

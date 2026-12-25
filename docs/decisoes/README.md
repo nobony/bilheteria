@@ -21,3 +21,4 @@ Cada arquivo registra uma escolha, o motivo e o que ela custa.
 17. [Limite de pedidos em memória](017-limite-de-pedidos.md)
 18. [Documentação OpenAPI](018-openapi.md)
 19. [Sem Redis](019-redis.md)
+20. [Testes das telas sobre a imagem real](020-testes-das-telas.md)
