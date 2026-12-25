@@ -177,9 +177,16 @@ Depois, com `DB_API_SENHA` e `DB_SENHA` definidas como acima (os testes preparam
 ./mvnw test
 ```
 
+As telas têm testes próprios, com um navegador de verdade sobre a imagem pronta. Só precisam do Podman:
+
+```bash
+podman build -t bilheteria-api .
+bash scripts/testar-telas.sh localhost/bilheteria-api
+```
+
 O que os testes cobrem e o que foi medido à parte está em [docs/testes.md](docs/testes.md).
 
-A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da API, constrói as telas, confere o Ansible com o `ansible-lint`, constrói a imagem e a testa em um banco vazio.
+A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da API, constrói as telas, confere o Ansible com o `ansible-lint`, constrói a imagem, testa-a em um banco vazio e usa as telas dela com um navegador.
 
 ## Mapa das pastas
 
@@ -190,11 +197,12 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 | `src/main/resources/demo.sql` | Programação fictícia do perfil `demo` |
 | `src/test` | Testes da API, inclusive os de concorrência |
 | `web/` | Telas em React |
+| `e2e/` | Testes das telas com Playwright. Ficam fora da imagem |
 | `Containerfile` | Receita da imagem: constrói as telas, depois a API |
 | `ansible/` | Instala os pacotes, sobe o banco, migra e sobe a API |
 | `.github/workflows/ci.yml` | Verificações automáticas |
 | `AGENTS.md` | Regras, comandos e armadilhas para quem vai mexer |
-| `scripts/` | Verificação da imagem e da documentação |
+| `scripts/` | Verificação da imagem, das telas e da documentação |
 | `medicoes/` | Medições de desempenho: roteiros, resultados e como repetir |
 | `docs/` | Arquitetura, API, testes, design system e decisões |
 
@@ -231,6 +239,7 @@ A cada push na `main` e em cada pull request, o GitHub Actions roda os testes da
 - **Cancela-se a compra inteira,** só antes do horário da sessão, e até 10 compras por conta em 24 horas. Não dá para cancelar um lugar só nem trocar de lugar ou de sessão.
 - **Com várias contas ainda dá para encher o banco** comprando e cancelando. O limite de pedidos só reduz a velocidade.
 - **"Meus ingressos" não tem paginação:** vem tudo de uma vez.
+- **As telas só são testadas no Chromium,** e sem comparar aparência. O que os testes deixam de fora está em [docs/testes.md](docs/testes.md#as-telas).
 - **Voltar à versão anterior depois de um cancelamento** mostraria o ingresso cancelado como válido e o lugar como ocupado. Durante a atualização, a API anterior também os mostra assim.
 - **O cadastro é simples.** De uma sessão só muda o preço, e de uma sala não muda nada: para corrigir, cancela-se ou arquiva-se e cria-se outra. Não dá para repetir uma sessão em vários dias de uma vez, apagar um rascunho nem enviar a imagem de um cartaz. Se o acesso vence no meio de um formulário da cabine, o que não foi salvo se perde.
 - **Uma API invadida consegue estragar a programação,** e cancelar ingressos, mas não apagá-los nem mudar o que está escrito neles. Também consegue gravar um pagamento sem venda ou um estorno sem cancelamento; não altera valor, não apaga e não desfaz. A lista exata está na [decisão 8](docs/decisoes/008-papel-da-api-e-migracao-separada.md#o-que-uma-api-invadida-ainda-consegue).

@@ -35,7 +35,55 @@ Na CI, o papel nasce com poderes de sobra, e os testes conferem que a migração
 
 `scripts/testar-imagem.sh` cobre o que o `./mvnw test` não alcança, com a imagem pronta e um banco vazio: a API se recusa a subir antes da migração, o perfil `migracao` termina com código 0, a API sobe e lista as sessões, a página inicial e os arquivos dela abrem sem login, quem entrou continua conectado depois de o container da API ser trocado, e um evento tirado de cartaz continua fora depois de outra migração. Ele cria e apaga os próprios containers e roda na CI depois da construção da imagem.
 
-A CI também verifica os tipos e constrói as telas e confere o Ansible. **As telas não têm teste automático**: foram conferidas à mão no navegador.
+A CI também verifica os tipos e constrói as telas e confere o Ansible.
+
+## As telas
+
+Um navegador de verdade (Chromium) usa o site da imagem pronta, com um PostgreSQL vazio e descartável. Roda na CI, no mesmo job que constrói a imagem, e na sua máquina com:
+
+```bash
+bash scripts/testar-telas.sh localhost/bilheteria-api
+```
+
+Só precisa do Podman e de uma imagem já construída (`podman build -t bilheteria-api .`). O navegador vem do container oficial do Playwright, que ocupa cerca de 2,6 GB e é baixado na primeira vez. Os tempos medidos estão no [registro da etapa](etapas/08-testes-das-telas.md#provas). O `npm ci` baixa o pacote de testes do registro do npm a cada rodada.
+
+Opções depois do nome da imagem vão para o `playwright test`, como `-g "cartão"` para rodar só alguns.
+
+| Arquivo em `e2e/testes` | O que garante |
+|---|---|
+| `caminhos.spec.ts` | Criar conta, sair e entrar; senha errada; comprar do cartaz ao ingresso, também no tamanho de celular; total de dois lugares no canhoto e no ingresso; cartão recusado não vende, e o segundo clique de um clique duplo não paga; mudança de preço recusa a compra, mostra o valor novo e aceita a seguinte; cancelar devolve o lugar e tira a compra de "Próximos"; cliente não vê a cabine nem o ingresso de outra pessoa; administrador cria sala, evento e sessão, publica, e o cliente vê |
+| `reserva.spec.ts` | Duas pessoas no mesmo lugar; o prazo da reserva temporária vencendo na tela |
+| `compra-em-duvida.spec.ts` | Os cinco casos da [etapa 2](etapas/02-login.md#o-que-ficou-de-fora): troca de conta em outra aba (lista, ingresso e mapa), recarregar no meio do envio, outra pessoa na aba, acesso vencido e envio atrasado. E erro `500` ou `502` no envio: a compra fica em dúvida e a nova tentativa usa o mesmo código |
+| `limite.spec.ts` | Passar de 10 tentativas de login mostra o aviso da bilheteria, com o tempo de espera |
+| `acessibilidade.spec.ts` | Comprar só com o teclado; o verificador automático [axe](https://github.com/dequelabs/axe-core) em sete telas |
+
+O que é simulado, porque o navegador não faz sozinho ou levaria minutos:
+
+| Situação | Como o teste simula |
+|---|---|
+| Voltar à aba | Dispara o evento `focus` ou `visibilitychange` |
+| Acesso vencido | Apaga os cookies do navegador |
+| Reserva temporária que acabou antes da hora | Solta a reserva pela API. O prazo vencendo de verdade é testado à parte, com 5 segundos |
+| Envio que se perde ou demora | Intercepta o pedido no navegador; o envio atrasado é reenviado pelo próprio teste |
+| Erro `500` e `502` | O navegador responde no lugar da bilheteria, ou troca a resposta depois de a compra ser gravada |
+| Clique duplo | Só o segundo clique, contado como o segundo seguido, é feito em cima de "Pagar" |
+
+Como os testes são feitos:
+
+- Os elementos são achados pelo que a pessoa vê (papel, rótulo, texto), e não por classe CSS.
+- Não há espera de tempo fixo nem repetição automática (`retries: 0`): um teste instável precisa aparecer.
+- Cada teste cria as próprias contas, sala, evento e sessão. A preparação é pela API; o que está sendo testado é feito na tela.
+- O `scripts/testar-telas.sh` aumenta os limites de pedidos, menos o de tentativas de login por e-mail, que é o real. Ele sobe também uma segunda API, com a reserva temporária de 5 segundos.
+- Se um teste falha, o registro do que o navegador viu (*trace*) fica em `e2e/resultados`; na CI, vira um artefato guardado por 3 dias.
+
+O que eles **não** cobrem:
+
+- Outros navegadores (Firefox, Safari) e aparelhos de verdade. O celular é o Chromium com tela pequena e toque.
+- Aparência: nenhuma imagem é comparada.
+- Leitor de tela. O verificador automático só acha parte dos problemas, e uma regra dele está desligada porque dá alarme falso no letreiro (o motivo está no arquivo). Ele não passa pelas telas da cabine.
+- O aviso de compra em dúvida na tela "Esta sessão não está à venda". Tirar esse aviso não deixa teste vermelho.
+- O `504` e outros erros `5xx` não são provocados um a um: a tela os trata pelo mesmo caminho do `500` e do `502`.
+- Editar evento, mudar preço, cancelar sessão e arquivar sala na cabine; imprimir o ingresso; compras antigas guardadas no navegador.
 
 ## O que foi experimento pontual
 

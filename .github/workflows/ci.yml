@@ -125,6 +125,20 @@ jobs:
       - name: Migrar um banco vazio e subir a API com esta imagem
         run: bash scripts/testar-imagem.sh localhost/bilheteria-api
 
+      # Um navegador de verdade usa o site desta mesma imagem.
+      - name: Testar as telas
+        run: bash scripts/testar-telas.sh localhost/bilheteria-api
+
+      # O que o navegador viu em cada teste que falhou. Só há contas e compras inventadas, de um banco já apagado.
+      - name: Guardar o que o navegador viu
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: telas-com-falha
+          path: e2e/resultados
+          retention-days: 3
+          if-no-files-found: ignore
+
   documentacao:
     runs-on: ubuntu-latest
     timeout-minutes: 5
